@@ -1,0 +1,273 @@
+// !$*UTF8*$!
+{
+  archiveVersion = 1;
+  classes = {
+  };
+  objectVersion = 56;
+  objects = {
+    771D3C1D4EA07F18EA7B21DC = {
+      isa = "PBXFileReference";
+      lastKnownFileType = "sourcecode.swift";
+      path = "Orbit.swift";
+      sourceTree = "<group>";
+    };
+    28AAD1477D5182D66D4B03B3 = {
+      isa = "PBXFileReference";
+      lastKnownFileType = "folder.assetcatalog";
+      path = "Assets.xcassets";
+      sourceTree = "<group>";
+    };
+    B814748BA2EFE80A72CC5378 = {
+      isa = "PBXFileReference";
+      lastKnownFileType = "text.html";
+      path = "../index.html";
+      sourceTree = "<group>";
+    };
+    A2419D6B250EDAA4EEF9EF95 = {
+      isa = "PBXFileReference";
+      lastKnownFileType = "text.css";
+      path = "../styles.css";
+      sourceTree = "<group>";
+    };
+    AC1F9364DE5D465183E9E211 = {
+      isa = "PBXFileReference";
+      lastKnownFileType = "text.json";
+      path = "../manifest.webmanifest";
+      sourceTree = "<group>";
+    };
+    CEF53BC7C7DF4DC4877BEFB5 = {
+      isa = "PBXFileReference";
+      lastKnownFileType = "folder";
+      path = "../icons";
+      sourceTree = "<group>";
+    };
+    62B948B33DAB62A660676F83 = {
+      isa = "PBXFileReference";
+      lastKnownFileType = "folder";
+      path = "../music";
+      sourceTree = "<group>";
+    };
+    B623DF00C0528F3D6AFC9749 = {
+      isa = "PBXFileReference";
+      lastKnownFileType = "sourcecode.javascript";
+      path = "../balance.js";
+      sourceTree = "<group>";
+    };
+    7F34468827F03324D855E1D6 = {
+      isa = "PBXFileReference";
+      lastKnownFileType = "sourcecode.javascript";
+      path = "../effects.js";
+      sourceTree = "<group>";
+    };
+    45DB922B928753C3AC5B9153 = {
+      isa = "PBXFileReference";
+      lastKnownFileType = "sourcecode.javascript";
+      path = "../lighting.js";
+      sourceTree = "<group>";
+    };
+    C7F2CDB2C9EDEE2557D676EF = {
+      isa = "PBXFileReference";
+      lastKnownFileType = "sourcecode.javascript";
+      path = "../runtime.js";
+      sourceTree = "<group>";
+    };
+    7D1043473D55BFA90E8530D3 = {
+      isa = "PBXFileReference";
+      explicitFileType = "wrapper.application";
+      includeInIndex = 0;
+      path = "Orbit.app";
+      sourceTree = "BUILT_PRODUCTS_DIR";
+    };
+    FBDC4F23F93125BBEEAE800C = {
+      isa = "PBXGroup";
+      children = ("7D1043473D55BFA90E8530D3");
+      name = "Products";
+      sourceTree = "<group>";
+    };
+    CDA051C901386F0E24914B0E = {
+      isa = "PBXGroup";
+      children = ("B814748BA2EFE80A72CC5378", "A2419D6B250EDAA4EEF9EF95", "AC1F9364DE5D465183E9E211", "CEF53BC7C7DF4DC4877BEFB5", "62B948B33DAB62A660676F83", "B623DF00C0528F3D6AFC9749", "7F34468827F03324D855E1D6", "45DB922B928753C3AC5B9153", "C7F2CDB2C9EDEE2557D676EF");
+      name = "Game";
+      sourceTree = "<group>";
+    };
+    DC76E9F0C0006E8F919E0C51 = {
+      isa = "PBXGroup";
+      children = ("771D3C1D4EA07F18EA7B21DC", "28AAD1477D5182D66D4B03B3", "CDA051C901386F0E24914B0E", "FBDC4F23F93125BBEEAE800C");
+      sourceTree = "<group>";
+    };
+    774F22C716501E3FAEC3BCB9 = {
+      isa = "PBXBuildFile";
+      fileRef = "771D3C1D4EA07F18EA7B21DC";
+    };
+    2EB56BE3C2D93CDAB0C52E67 = {
+      isa = "PBXSourcesBuildPhase";
+      buildActionMask = 2147483647;
+      files = ("774F22C716501E3FAEC3BCB9");
+      runOnlyForDeploymentPostprocessing = 0;
+    };
+    AF39DD055C3EF8226FBE929D = {
+      isa = "PBXFrameworksBuildPhase";
+      buildActionMask = 2147483647;
+      files = ();
+      runOnlyForDeploymentPostprocessing = 0;
+    };
+    3580E55C3E122D8E88D57F48 = {
+      isa = "PBXBuildFile";
+      fileRef = "28AAD1477D5182D66D4B03B3";
+    };
+    A0E3F17C9106DF20D5EABF7F = {
+      isa = "PBXBuildFile";
+      fileRef = "B814748BA2EFE80A72CC5378";
+    };
+    F1F512B609623963BFEAF11E = {
+      isa = "PBXBuildFile";
+      fileRef = "A2419D6B250EDAA4EEF9EF95";
+    };
+    D62F7FDA529AB7F6E3AA90E1 = {
+      isa = "PBXBuildFile";
+      fileRef = "AC1F9364DE5D465183E9E211";
+    };
+    868AFF41E1036E73D97A1758 = {
+      isa = "PBXBuildFile";
+      fileRef = "CEF53BC7C7DF4DC4877BEFB5";
+    };
+    176C1139EF7D359BE2CEB388 = {
+      isa = "PBXBuildFile";
+      fileRef = "62B948B33DAB62A660676F83";
+    };
+    DD68C47E673218F9DC0AAA2D = {
+      isa = "PBXBuildFile";
+      fileRef = "B623DF00C0528F3D6AFC9749";
+    };
+    7DAE2A0398BB97D2DC73B338 = {
+      isa = "PBXBuildFile";
+      fileRef = "7F34468827F03324D855E1D6";
+    };
+    385854D3C49D0280AE7B0B12 = {
+      isa = "PBXBuildFile";
+      fileRef = "45DB922B928753C3AC5B9153";
+    };
+    38B5A9113D51D52F5FE30756 = {
+      isa = "PBXBuildFile";
+      fileRef = "C7F2CDB2C9EDEE2557D676EF";
+    };
+    87DF60DE337FB58864343E39 = {
+      isa = "PBXResourcesBuildPhase";
+      buildActionMask = 2147483647;
+      files = ("3580E55C3E122D8E88D57F48", "A0E3F17C9106DF20D5EABF7F", "F1F512B609623963BFEAF11E", "D62F7FDA529AB7F6E3AA90E1", "868AFF41E1036E73D97A1758", "176C1139EF7D359BE2CEB388", "DD68C47E673218F9DC0AAA2D", "7DAE2A0398BB97D2DC73B338", "385854D3C49D0280AE7B0B12", "38B5A9113D51D52F5FE30756");
+      runOnlyForDeploymentPostprocessing = 0;
+    };
+    E9B2E96ABC5F6856F2BE79CF = {
+      isa = "XCBuildConfiguration";
+      buildSettings = {
+        ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon";
+        CODE_SIGN_STYLE = "Automatic";
+        CURRENT_PROJECT_VERSION = "1";
+        GENERATE_INFOPLIST_FILE = "YES";
+        INFOPLIST_KEY_CFBundleDisplayName = "Orbit";
+        INFOPLIST_KEY_UILaunchScreen_Generation = "YES";
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation = "YES";
+        INFOPLIST_KEY_UIStatusBarHidden = "YES";
+        INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait";
+        MARKETING_VERSION = "0.1.0";
+        PRODUCT_BUNDLE_IDENTIFIER = "com.animalsoncewewere.orbit";
+        PRODUCT_NAME = "Orbit";
+        SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+        SUPPORTS_MACCATALYST = "NO";
+        TARGETED_DEVICE_FAMILY = "1";
+        SWIFT_VERSION = "5.0";
+        LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks");
+      };
+      name = "Debug";
+    };
+    5A8C91857F674E16E2724F47 = {
+      isa = "XCBuildConfiguration";
+      buildSettings = {
+        ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon";
+        CODE_SIGN_STYLE = "Automatic";
+        CURRENT_PROJECT_VERSION = "1";
+        GENERATE_INFOPLIST_FILE = "YES";
+        INFOPLIST_KEY_CFBundleDisplayName = "Orbit";
+        INFOPLIST_KEY_UILaunchScreen_Generation = "YES";
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation = "YES";
+        INFOPLIST_KEY_UIStatusBarHidden = "YES";
+        INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait";
+        MARKETING_VERSION = "0.1.0";
+        PRODUCT_BUNDLE_IDENTIFIER = "com.animalsoncewewere.orbit";
+        PRODUCT_NAME = "Orbit";
+        SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+        SUPPORTS_MACCATALYST = "NO";
+        TARGETED_DEVICE_FAMILY = "1";
+        SWIFT_VERSION = "5.0";
+        LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks");
+      };
+      name = "Release";
+    };
+    DA1189605F4160DBE5714E93 = {
+      isa = "XCConfigurationList";
+      buildConfigurations = ("E9B2E96ABC5F6856F2BE79CF", "5A8C91857F674E16E2724F47");
+      defaultConfigurationIsVisible = 0;
+      defaultConfigurationName = "Release";
+    };
+    0E8A3AD980EC179856012B7E = {
+      isa = "PBXNativeTarget";
+      name = "Orbit";
+      productName = "Orbit";
+      productReference = "7D1043473D55BFA90E8530D3";
+      productType = "com.apple.product-type.application";
+      buildPhases = ("2EB56BE3C2D93CDAB0C52E67", "AF39DD055C3EF8226FBE929D", "87DF60DE337FB58864343E39");
+      buildRules = ();
+      dependencies = ();
+      buildConfigurationList = "DA1189605F4160DBE5714E93";
+    };
+    89E1FD6268CC0F221A2BE178 = {
+      isa = "XCBuildConfiguration";
+      buildSettings = {
+        CLANG_ENABLE_MODULES = "YES";
+        CLANG_ENABLE_OBJC_ARC = "YES";
+        IPHONEOS_DEPLOYMENT_TARGET = "16.0";
+        SDKROOT = "iphoneos";
+        SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+        DEBUG_INFORMATION_FORMAT = "dwarf";
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG";
+        ENABLE_TESTABILITY = "YES";
+      };
+      name = "Debug";
+    };
+    E6DE6C99132752C914FEF632 = {
+      isa = "XCBuildConfiguration";
+      buildSettings = {
+        CLANG_ENABLE_MODULES = "YES";
+        CLANG_ENABLE_OBJC_ARC = "YES";
+        IPHONEOS_DEPLOYMENT_TARGET = "16.0";
+        SDKROOT = "iphoneos";
+        SWIFT_OPTIMIZATION_LEVEL = "-O";
+        DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+      };
+      name = "Release";
+    };
+    F8C70E4123C9AE82C42562CC = {
+      isa = "XCConfigurationList";
+      buildConfigurations = ("89E1FD6268CC0F221A2BE178", "E6DE6C99132752C914FEF632");
+      defaultConfigurationIsVisible = 0;
+      defaultConfigurationName = "Release";
+    };
+    98F54143AB4E86B28C3AFEE0 = {
+      isa = "PBXProject";
+      attributes = {
+        BuildIndependentTargetsInParallel = "YES";
+      };
+      buildConfigurationList = "F8C70E4123C9AE82C42562CC";
+      compatibilityVersion = "Xcode 14.0";
+      developmentRegion = "en";
+      hasScannedForEncodings = 0;
+      knownRegions = ("en", "Base");
+      mainGroup = "DC76E9F0C0006E8F919E0C51";
+      productRefGroup = "FBDC4F23F93125BBEEAE800C";
+      projectDirPath = "";
+      projectRoot = "";
+      targets = ("0E8A3AD980EC179856012B7E");
+    };
+  };
+  rootObject = "98F54143AB4E86B28C3AFEE0";
+}

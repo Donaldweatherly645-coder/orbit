@@ -120,6 +120,7 @@
     <div class="panel hidden" id="pausePanel" role="dialog" aria-label="Paused">
       <p class="eyebrow">PAUSED</p>
       <button class="prompt" type="button" id="resumeBtn">&#9654; RESUME</button>
+      <button class="menuBtn hidden" type="button" id="haptics" aria-pressed="true">HAPTICS ON</button>
       <button class="menuBtn" type="button" id="pauseMenuBtn">BACK TO MAIN MENU</button>
     </div>
 
@@ -159,6 +160,7 @@
 </div>
 
 <script src="balance.js"></script>
+<script src="effects.js"></script>
 <script src="lighting.js"></script>
 <script src="runtime.js"></script>
 <script>
@@ -178,6 +180,30 @@
   const cv = document.getElementById('field');
   const ctx = cv.getContext('2d', { alpha: false });
   const REDUCE = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const fx = OrbitEffects.create(REDUCE);
+  const native = location.protocol === 'orbit:' && window.webkit?.messageHandlers?.orbit;
+  const hapticButton = document.getElementById('haptics');
+  let haptics = true;
+  function feedback(event) {
+    if (native && haptics && !testing) native.postMessage(event);
+  }
+  if (native) {
+    document.documentElement.classList.add('iphone');
+    try { haptics = saves.getItem('orbit.haptics') !== 'off'; } catch (_) {}
+    function syncHaptics() {
+      hapticButton.textContent = haptics ? 'HAPTICS ON' : 'HAPTICS OFF';
+      hapticButton.setAttribute('aria-pressed', String(haptics));
+    }
+    syncHaptics();
+    hapticButton.classList.remove('hidden');
+    hapticButton.addEventListener('click', () => {
+      haptics = !haptics;
+      try { saves.setItem('orbit.haptics', haptics ? 'on' : 'off'); } catch (_) {}
+      syncHaptics();
+      feedback('shield');
+    });
+  }
 
   const el = {
     score: document.querySelector('#score .v'),
@@ -242,7 +268,7 @@
     if (hadSize) {
       const ratio = u / oldScale;
       OrbitRuntime.reframe(oldX, oldY, cx, cy, ratio,
-        [debris, shots, ufos, parts, floats, player.trail, novas, [boss, moon]]);
+        [debris, shots, ufos, parts, floats, player.trail, novas, fx.blasts, [boss, moon]]);
       shipRad *= ratio;
       shake *= ratio;
     }
@@ -678,6 +704,13 @@
   // Silence everything while the app is in the background.
   // Leaving the app mid-run pauses it, so you come back to the pause
   // screen rather than a run that's been crashing on its own.
+  if (native) window.addEventListener('orbitInactive', () => {
+    if (state === 'play') setPaused(true);
+    if (actx) actx.suspend().catch(() => {});
+  });
+  if (native) window.addEventListener('orbitActive', () => {
+    if (!paused && actx && !document.hidden) actx.resume().catch(() => {});
+  });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && state === 'play') setPaused(true);
     if (!actx) return;
@@ -878,6 +911,7 @@
   const ufoChargeTime = () => UFO_DIFF[difficulty].chargeTime;
 
   function reset(menu) {
+    fx.reset();
     clock.reset();
     player.a = -Math.PI / 2; player.dir = 1; player.trail.length = 0;
     debris = []; sparks = []; parts = []; floats = []; ufos = []; shots = [];
@@ -918,6 +952,7 @@
   if (URL_DEV.includes('god')) Object.assign(dev, { on: true, god: true });
   const devGod = () => dev.on && dev.god;
   const devLevel = () => (dev.on && dev.lvl ? dev.level : 1);
+  let levelJump = false;
   let devRun = false;   // this run uses a dev effect
 
   const devEl = {};
@@ -950,7 +985,8 @@
   function start() {
     reset(false);
     const lv = devLevel();
-    devRun = devGod() || lv > 1;
+    levelJump = lv > 1;
+    devRun = devGod() || levelJump;
     if (lv > 1) {
       // jump the clock to that planet's threshold and hand over the upgrades
       // the skipped planets would have paid out; the next frame does the
@@ -1048,6 +1084,8 @@
     if (boss) { boss.beam = null; boss.turrets.forEach((tu) => { tu.charging = false; }); }
     burst(px(), py(), REDUCE ? 16 : 46, '#FF9A3C', 320 * u);
     burst(px(), py(), REDUCE ? 8 : 22, '#FFE2B0', 180 * u);
+    fx.explode(px(), py(), 88*u, '#FF7936');
+    feedback('crash');
     sfx.die();
     showResults();
   }
@@ -1222,7 +1260,7 @@
   /* ---------- input ---------- */
   function press(e) {
     // a list is open on top of the menu: no tap or key may launch from here
-    if (achOpen() || paused) return;
+    if (achOpen() || paused || e?.isPrimary === false) return;
     const t = e && e.target;
     if (t && t.closest) {
       const btn = t.closest('button');
@@ -1360,6 +1398,8 @@
     burst(x, y, REDUCE ? 10 : 26, '#6FE3FF', 200 * u);
     burst(px(), py(), REDUCE ? 8 : 20, '#FF4D5E', 160 * u);
     float(px(), py() - 22 * u, shields ? 'SHIELD -1' : 'SHIELD DOWN', '#FF4D5E');
+    fx.explode(x, y, 39*u, '#6FE3FF');
+    feedback('shield');
     sfx.shieldBreak();
   }
 
@@ -1507,6 +1547,11 @@
       }
       if (lt >= LASER_BOOM && !boss.blown) {
         boss.blown = true;
+        feedback('victory');
+        for (let i = -2; i <= 2; i++) {
+          fx.explode(boss.x + i*bossRX()*0.36, boss.y, (105-18*Math.abs(i))*u,
+            i === 0 ? '#FFF1A6' : '#FF753D', Math.abs(i)*0.09);
+        }
         const rx = bossRX();
         for (let i = 0; i < 6; i++) {
           burst(boss.x + (i / 5 - 0.5) * rx * 1.6, boss.y, REDUCE ? 10 : 40,
@@ -1577,6 +1622,7 @@
   // timers, particles) runs on dt, which slow motion scales down; the ship,
   // the score and survival time always run in real time.
   function update(rdt) {
+    fx.advance(rdt);
     recentre(rdt);
     const playing = state === 'play';
     if (playing && slowT > 0) {
@@ -1864,6 +1910,8 @@
       }
     }
 
+    // Keep the newest sparks during dense chain reactions.
+    if (parts.length > 320) parts.splice(0, parts.length - 320);
     // particles + floats
     for (let i = parts.length - 1; i >= 0; i--) {
       const p = parts[i];
@@ -1882,6 +1930,11 @@
     if (playing) {
       const newStage = stageFor(difficulty, elapsed + sparkCount * SPARK_PROGRESS);
       if (newStage > planetStage) {
+        if (!levelJump) {
+          fx.transform(planetStage);
+          feedback('planet');
+        }
+        levelJump = false;
         planetStage = newStage;
         const ps = PLANET_STAGES[planetStage];
         burst(cx, cy, REDUCE ? 14 : 60, ps.core, 260 * u);
@@ -2174,7 +2227,7 @@
       ctx.restore();
     }
     rings(false);
-    OrbitLight.planet(ctx, cx, cy, R_PLANET, PLANET_STAGES, planetStage);
+    fx.drawPlanet(ctx, cx, cy, R_PLANET, PLANET_STAGES, planetStage);
     rings(true);
 
     for (let i = 0; i < ps.moons; i++) {
@@ -2463,13 +2516,7 @@
       ctx.restore();
     }
 
-    // particles
-    for (const p of parts) {
-      ctx.globalAlpha = Math.max(0, Math.min(1, p.life * 1.5));
-      ctx.fillStyle = p.color;
-      ctx.fillRect(p.x - p.r / 2, p.y - p.r / 2, p.r, p.r);
-    }
-    ctx.globalAlpha = 1;
+    fx.draw(ctx, parts);
 
     // shockwave rings
     for (const nv of novas) {
@@ -2617,7 +2664,7 @@
       ctx.fillStyle = g;
       ctx.fillRect(-40, -40, W + 80, H + 80);
     }
-    if (flash > 0.01) {
+    if (!REDUCE && flash > 0.01) {
       // red for a hit, white-gold for the planet cannon
       ctx.fillStyle = (state === 'finale' || won ? 'rgba(255,240,200,' : 'rgba(255,77,94,') + (flash * 0.32).toFixed(3) + ')';
       ctx.fillRect(-40, -40, W + 80, H + 80);
@@ -2802,7 +2849,7 @@
   /* ---------- home screen app ---------- */
   // Installed copies run standalone; everyone else on iOS Safari gets a
   // one-line hint on the title screen, since iOS has no install prompt.
-  const standalone = window.navigator.standalone === true ||
+  const standalone = !!native || window.navigator.standalone === true ||
     (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
   const iOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);

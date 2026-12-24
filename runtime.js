@@ -31,6 +31,17 @@ const OrbitRuntime = (() => {
 
   // Never read or write player records from the regression page.
   function storage(testing) {
+    if (!testing && window.orbitRecords && window.webkit?.messageHandlers?.orbit) {
+      const records = window.orbitRecords;
+      return {
+        getItem(key) { return records[key] ?? null; },
+        setItem(key, value) {
+          if (records[key] === String(value)) return;
+          records[key] = String(value);
+          window.webkit.messageHandlers.orbit.postMessage({key, value: records[key]});
+        }
+      };
+    }
     if (!testing) {
       try { return window.localStorage; } catch (_) { /* private browsing */ }
     }

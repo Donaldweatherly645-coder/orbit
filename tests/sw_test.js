@@ -79,7 +79,7 @@ async function freshInstall() {
   stores.clear(); online = true; server.clear();
   serve('./', '<game v1>'); serve('index.html', '<game v1>'); serve('manifest.webmanifest', '{}');
   for (const i of ['icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png']) serve(i, 'png');
-  for (const file of ['styles.css', 'lighting.js', 'balance.js', 'runtime.js']) serve(file, file);
+  for (const file of ['styles.css', 'effects.js', 'lighting.js', 'balance.js', 'runtime.js']) serve(file, file);
   await lifecycle('install'); await lifecycle('activate');
 }
 
@@ -87,7 +87,7 @@ async function freshInstall() {
   // 1. offline startup from the GitHub Pages subpath
   await freshInstall();
   online = false;
-  for (const file of ['styles.css', 'lighting.js', 'balance.js', 'runtime.js']) {
+  for (const file of ['styles.css', 'effects.js', 'lighting.js', 'balance.js', 'runtime.js']) {
     const asset = await get(file);
     check('offline: ' + file, asset.body === file);
   }

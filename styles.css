@@ -330,3 +330,10 @@
       padding-right:calc(max(14px, env(safe-area-inset-right)) + 136px);
     }
   }
+
+/* Keep the game full bleed while the menus respect the phone's safe area. */
+.iphone #field { touch-action:none }
+.iphone #title .keys, .iphone #over .keys { display:none }
+.iphone #pausePanel .menuBtn { min-height:44px; width:100% }
+.iphone .panel { max-height:calc(100dvh - max(72px, env(safe-area-inset-top) + 54px) - max(20px, env(safe-area-inset-bottom))) }
+#pausePanel #haptics.hidden { display:none }

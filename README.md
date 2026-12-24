@@ -85,6 +85,10 @@ Orbit works as a Home Screen app: it gets its own icon, opens full screen with n
 
 The preview shows each surface in play order, before rings, moons and atmosphere are drawn. The game generates its own textures in `lighting.js` and keeps up to four planet surfaces in memory. The preview is only used here.
 
+## iPhone project
+
+[Open the iPhone setup and test guide](ios/README.md). The Xcode target bundles the game for offline play and adds optional haptics, app-specific saves and interruption handling. Planet reveals, impact rings and engine sparks are shared with the browser game.
+
 ## Running it locally
 
 Keep the project folder together. Open index.html directly or use a local server for offline and audio testing. No build step or packages are required.
