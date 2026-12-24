@@ -1,351 +1,154 @@
-  :root{
-    --void:#070A14; --deep:#0E1426; --line:#1E2942;
-    --slate:#4A5878; --slate-lit:#7C8DAE;
-    --ice:#A8CBE6; --sodium:#FF9A3C; --flare:#FFE2B0; --danger:#FF4D5E;
-    --display:"Oxanium","Trebuchet MS",system-ui,sans-serif;
-    --mono:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,monospace;
-  }
-  *{box-sizing:border-box}
-  html,body{height:100%}
-  body{
-    margin:0; background:var(--void); color:var(--slate-lit);
-    font-family:var(--display); overflow:hidden;
-    -webkit-font-smoothing:antialiased; touch-action:manipulation;
-    -webkit-tap-highlight-color:transparent;
-    -webkit-user-select:none; user-select:none; -webkit-touch-callout:none;
-  }
-  #stage{position:fixed; inset:0; overflow:hidden}
-  canvas{position:absolute; inset:0; width:100%; height:100%; display:block}
-
-  /* ---- telemetry bar ---- */
-  #hud{
-    position:absolute; top:0; left:0; right:0; z-index:2;
-    display:flex; flex-wrap:wrap; align-items:flex-start; gap:12px 28px;
-    padding:18px 20px; pointer-events:none;
-    padding-top:max(18px, env(safe-area-inset-top));
-    padding-left:max(20px, env(safe-area-inset-left));
-    padding-right:max(20px, env(safe-area-inset-right));
-    font-family:var(--mono); font-size:11px; letter-spacing:.14em;
-  }
-  .read{display:flex; flex-direction:column; gap:3px}
-  .read .k{color:var(--slate); font-size:9px; letter-spacing:.24em; white-space:nowrap}
-  .read .v{
-    font-size:22px; line-height:1; color:var(--ice);
-    font-variant-numeric:tabular-nums; font-weight:500;
-  }
-  #score .v{color:var(--flare)}
-  #combo{margin-left:auto; align-items:flex-end; opacity:0; transition:opacity .18s}
-  #combo.on{opacity:1}
-  #combo .v{color:var(--sodium)}
-  #shieldBadge{display:none}
-  #shieldBadge.on{display:flex}
-  #shieldBadge .v{color:#6FE3FF; letter-spacing:.12em}
-  #shieldBadge.hit .v{color:var(--danger)}
-  #shieldBadge.empty .v{color:var(--slate)}
-  /* game over: what you picked up this run */
-  /* victory: the game-over panel, in gold */
-  #over.win .eyebrow{color:#FFD24C}
-  #over.win .final{color:#FFD24C; text-shadow:0 0 24px rgba(255,210,76,.45)}
-  .winLine{font-family:var(--mono); font-size:11px; letter-spacing:.18em; color:#FFE9A8; margin:-6px 0 18px}
-  #overBuffs{margin:18px 0 0}
-  #overBuffs .diffLabel{margin-top:0}
-  #overBuffs .list{display:flex; flex-wrap:wrap; justify-content:center; gap:6px}
-  #overBuffs .chip{
-    font-family:var(--mono); font-size:10px; letter-spacing:.14em;
-    border:1px solid currentColor; padding:5px 8px;
-  }
-  #mute,#pause{
-    pointer-events:auto; margin-left:14px; align-self:center; min-height:44px; min-width:44px;
-    background:transparent; border:1px solid var(--line); color:var(--slate);
-    font-family:var(--mono); font-size:10px; letter-spacing:.18em;
-    padding:7px 10px; cursor:pointer; transition:color .15s,border-color .15s;
-  }
-  #mute:hover,#mute:focus-visible,#pause:hover,#pause:focus-visible{color:var(--ice); border-color:var(--slate)}
-  #mute:focus-visible,#pause:focus-visible{outline:2px solid var(--sodium); outline-offset:2px}
-  #mute.off{color:var(--ice); border-color:rgba(168,203,230,.45)}
-  /* sound + pause: their own corner, so the readouts can never push them
-     out of the top right */
-  #ctl{
-    position:absolute; top:max(14px, env(safe-area-inset-top)); right:max(14px, env(safe-area-inset-right));
-    display:flex; flex-direction:column; align-items:flex-end; gap:6px;
-  }
-  #hud{padding-right:calc(max(14px, env(safe-area-inset-right)) + 136px)}
-  #ctl #mute,#ctl #pause{margin:0; align-self:auto}
-  #mute{width:128px; padding:0 6px}
-  #pause{font-size:12px; letter-spacing:0}
-  /* the top bar sits above the menus so the sound button is always
-     reachable; its readouts only matter during a run */
-  #hud{z-index:4}
-  #stage:not(.playing) #hud .read{visibility:hidden}
-  #pausePanel{max-width:280px; padding:26px 24px 22px}
-  #pausePanel .menuBtn{display:block; margin:12px auto 0}
-  #pausePanel .prompt{margin-top:6px; border:1px solid rgba(255,154,60,.55)}
-  .menuBtn{
-    font-family:var(--mono); font-size:10px; letter-spacing:.22em;
-    color:var(--slate-lit); background:transparent; border:1px solid var(--line);
-    padding:9px 14px; min-height:44px; margin-top:10px; cursor:pointer;
-  }
-  .menuBtn:hover{color:var(--ice); border-color:var(--slate)}
-  .menuBtn:focus-visible{outline:2px solid var(--sodium); outline-offset:2px}
-
-  /* ---- overlay panels ---- */
-  #overlay{
-    position:absolute; inset:0; z-index:3; display:grid; place-items:center;
-    padding:20px; pointer-events:none; overflow-y:auto;
-    padding:max(72px, calc(env(safe-area-inset-top) + 54px)) max(20px, env(safe-area-inset-right))
-            max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
-  }
-  .panel{
-    position:relative; width:min(430px,100%); padding:38px 40px 34px;
-    backdrop-filter:blur(3px);
-    text-align:center; pointer-events:auto;
-    /* each screen scrolls itself. The overlay around it ignores touches (so
-       taps reach the game), and iPhone won't scroll an area you can't
-       touch -- so the panel, which you can, is the scroll box */
-    max-height:calc(100vh - 92px); max-height:calc(100dvh - 92px);
-    overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch;
-    touch-action:pan-y;
-  }
-  /* close button: pinned to the top-right corner while the list scrolls */
-  .closeX{
-    position:sticky; top:-26px; z-index:2; display:block; margin:-26px -26px 0 auto;
-    width:44px; height:44px; padding:0; cursor:pointer;
-    font-family:var(--mono); font-size:18px; line-height:44px;
-    color:var(--ice); background:rgba(10,14,26,.92); border:1px solid var(--line);
-  }
-  .closeX:hover{border-color:var(--slate)}
-  .closeX:focus-visible{outline:2px solid var(--sodium); outline-offset:2px}
-  /* technical bracket corners, not a card. Drawn as the panel's own
-     background (not positioned pseudo-elements), so they always sit on the
-     panel's visible corners -- even while its contents scroll */
-  .panel{
-    --brk:linear-gradient(var(--slate),var(--slate));
-    background:
-      var(--brk) left top / 26px 1px no-repeat, var(--brk) left top / 1px 26px no-repeat,
-      var(--brk) right bottom / 26px 1px no-repeat, var(--brk) right bottom / 1px 26px no-repeat,
-      rgba(10,14,26,.82);
-  }
-  .eyebrow{
-    font-family:var(--mono); font-size:10px; letter-spacing:.34em;
-    color:var(--slate); margin:0 0 16px;
-  }
-  h1{
-    font-family:var(--display); font-weight:700; font-size:66px; line-height:.9;
-    letter-spacing:.14em; margin:0 0 4px; color:var(--flare);
-    text-wrap:balance;
-  }
-  .rule{height:1px; background:var(--line); margin:20px 0}
-  .blurb{
-    font-size:14px; line-height:1.65; font-weight:300; color:var(--slate-lit);
-    max-width:34ch; margin:0 auto;
-  }
-  .keys{display:flex; justify-content:center; gap:8px; margin-top:22px; flex-wrap:wrap}
-  .key{
-    font-family:var(--mono); font-size:10px; letter-spacing:.16em;
-    color:var(--ice); border:1px solid var(--line); padding:6px 10px;
-  }
-  .diffLabel{
-    font-family:var(--mono); font-size:9px; letter-spacing:.24em;
-    color:var(--slate); margin:22px 0 8px;
-  }
-  .diffs{display:flex; justify-content:center; gap:10px; flex-wrap:wrap}
-  .diff{
-    font-family:var(--mono); font-size:11px; letter-spacing:.14em;
-    color:var(--slate-lit); background:transparent; border:1px solid var(--line);
-    padding:11px 16px; min-height:44px; cursor:pointer; transition:color .15s,border-color .15s;
-  }
-  .diff:hover{color:var(--ice); border-color:var(--slate)}
-  .diff:focus-visible{outline:2px solid var(--sodium); outline-offset:2px}
-  .diff[aria-pressed="true"]{color:var(--sodium); border-color:var(--sodium)}
-  .diff[data-diff="extreme"]{color:hsl(280,75%,72%); border-color:hsl(280,45%,42%)}
-  .diff[data-diff="extreme"]:hover{color:#fff; border-color:hsl(280,80%,62%)}
-  .diff[data-diff="extreme"][aria-pressed="true"]{
-    color:#fff; border-color:hsl(280,90%,68%);
-    animation:extremeHue 4s linear infinite;
-  }
-  @keyframes extremeHue{to{filter:hue-rotate(360deg)}}
-  .prompt{
-    font-family:var(--mono); font-size:11px; letter-spacing:.26em;
-    color:var(--sodium); margin:26px 0 0;
-    background:none; border:none; padding:12px 16px; min-height:44px;
-    cursor:pointer;
-  }
-  .prompt:focus-visible{outline:2px solid var(--sodium); outline-offset:3px}
-  .bestLine{
-    font-family:var(--mono); font-size:11px; letter-spacing:.2em;
-    color:var(--slate); margin:20px 0 0;
-  }
-  .bestLine span{color:var(--sodium); font-weight:500; font-size:13px}
-  .final{
-    font-family:var(--mono); font-size:64px; line-height:1; font-weight:500;
-    color:var(--flare); font-variant-numeric:tabular-nums; margin:0;
-  }
-  .stats{
-    display:grid; grid-template-columns:repeat(2,1fr); gap:1px;
-    background:var(--line); border:1px solid var(--line); margin-top:24px;
-  }
-  .stat{
-    background:var(--deep); padding:12px 14px; text-align:left;
-    display:flex; flex-direction:column; gap:5px;
-  }
-  .stat .k{font-family:var(--mono); font-size:9px; letter-spacing:.2em; color:var(--slate)}
-  .stat .v{
-    font-family:var(--mono); font-size:17px; color:var(--ice);
-    font-variant-numeric:tabular-nums;
-  }
-  .stat.best .v{color:var(--sodium)}
-  /* play offline: a real button. On Android it installs the game; on
-     iPhone (where sites can't) it opens a short how-to */
-  .installBtn{
-    font-family:var(--mono); font-size:10px; letter-spacing:.22em;
-    color:var(--ice); background:transparent; border:1px solid rgba(168,203,230,.45);
-    padding:9px 14px; min-height:44px; margin-top:16px; cursor:pointer;
-  }
-  .installBtn:hover{border-color:var(--ice)}
-  .installBtn:focus-visible{outline:2px solid var(--sodium); outline-offset:2px}
-  .steps{list-style:none; margin:18px 0 6px; padding:0; text-align:left; display:flex; flex-direction:column; gap:8px}
-  .steps li{display:flex; gap:12px; align-items:center; padding:12px; border:1px solid var(--line); background:var(--deep);
-    font-family:var(--mono); font-size:11px; line-height:1.5; letter-spacing:.06em; color:var(--slate-lit)}
-  .steps .num{flex:0 0 22px; height:22px; line-height:22px; text-align:center; border:1px solid var(--ice); color:var(--ice); font-size:11px}
-  .steps b{color:var(--flare); font-weight:500}
-  .steps svg{flex:0 0 auto; width:20px; height:24px; vertical-align:middle}
-  .stepsNote{font-family:var(--mono); font-size:10px; letter-spacing:.06em; color:var(--slate); line-height:1.6; margin:10px 0 0}
-  /* achievements: a button on the title / game-over screens, a list
-     panel, and a banner that drops in when one is earned */
-  .achBtn{
-    font-family:var(--mono); font-size:10px; letter-spacing:.22em;
-    color:#FFD24C; background:transparent; border:1px solid rgba(255,210,76,.45);
-    padding:9px 14px; min-height:44px; margin-top:16px; cursor:pointer;
-  }
-  .achBtn:hover{border-color:#FFD24C}
-  .achBtn:focus-visible{outline:2px solid var(--sodium); outline-offset:2px}
-  #achList{display:flex; flex-direction:column; gap:6px; margin:18px 0 6px; text-align:left}
-  .ach{display:flex; gap:12px; align-items:center; padding:10px 12px; border:1px solid var(--line);
-    border-left:3px solid #FFD24C; background:rgba(255,210,76,.06)}
-  .ach .ico{font-size:18px; width:22px; text-align:center; color:#FFD24C}
-  .ach .txt{flex:1 1 auto; min-width:0}
-  .ach .n{font-family:var(--mono); font-size:11px; letter-spacing:.12em; color:var(--flare)}
-  .ach .d{font-family:var(--mono); font-size:10px; letter-spacing:.06em; color:var(--slate-lit); margin-top:3px}
-  .ach .tag{font-family:var(--mono); font-size:9px; letter-spacing:.18em; color:#FFD24C; white-space:nowrap}
-  .ach.locked{border-left-color:var(--line); background:var(--deep)}
-  .ach.locked .ico{color:var(--slate)}
-  .ach.locked .n{color:var(--slate-lit)}
-  .ach.locked .d{color:var(--slate)}
-  .ach.locked .tag{color:var(--slate)}
-  .achBar{height:3px; background:var(--line); margin:10px auto 0; max-width:200px}
-  .achBar i{display:block; height:100%; background:#FFD24C}
-  #achToast{
-    position:absolute; left:50%; top:64px; z-index:4; transform:translate(-50%,-140%);
-    pointer-events:none; opacity:0; transition:transform .35s cubic-bezier(.2,.7,.3,1), opacity .35s;
-    background:rgba(10,14,26,.92); border:1px solid #FFD24C; padding:10px 16px; text-align:center;
-    font-family:var(--mono); white-space:nowrap; box-shadow:0 0 24px rgba(255,210,76,.25);
-  }
-  #achToast.show{transform:translate(-50%,0); opacity:1}
-  @media (prefers-reduced-motion:reduce){ #achToast{transition:opacity .2s} }
-  #achToast .k{font-size:9px; letter-spacing:.3em; color:#FFD24C}
-  #achToast .n{font-size:13px; letter-spacing:.14em; color:var(--flare); margin-top:4px}
-  /* dev mode: a toggle under the difficulty picker that reveals god mode
-     and a level (planet) picker */
-  #devBox{margin-top:16px}
-  /* title: best + achievements on one row, offline + dev mode on the next,
-     so the whole menu fits a phone screen without scrolling */
-  .moreRow{display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:10px 14px; margin-top:12px}
-  .moreRow .bestLine,.moreRow .achBtn,.moreRow .installBtn,.moreRow #devBox{margin:0}
-  .moreRow #devBox:has(#devTools:not(.hidden)){flex-basis:100%}
-  /* the click/space/tap hint is for keyboards and mice, not touch screens */
-  @media (pointer:coarse){ #title .keys{display:none} }
-  .devToggle{
-    font-family:var(--mono); font-size:10px; letter-spacing:.22em;
-    color:var(--slate); background:transparent; border:1px dashed var(--line);
-    padding:8px 14px; min-height:44px; cursor:pointer;
-  }
-  .devToggle[aria-pressed="true"]{color:#7CFFC2; border:1px solid #7CFFC2}
-  .devToggle:focus-visible,.devOpt:focus-visible{outline:2px solid var(--sodium); outline-offset:2px}
-  #devTools{margin-top:8px; padding:8px; border:1px dashed rgba(124,255,194,.35)}
-  .devRow{display:flex; gap:8px}
-  .devOpt{
-    flex:1 1 0; min-width:0; min-height:44px; padding:10px 6px;
-    font-family:var(--mono); font-size:10px; letter-spacing:.06em; white-space:nowrap;
-    color:var(--slate-lit); background:transparent; border:1px solid var(--line); cursor:pointer;
-  }
-  .devOpt[aria-pressed="true"]{color:#7CFFC2; border-color:#7CFFC2; background:rgba(124,255,194,.08)}
-  .devOpt:disabled{cursor:default}
-  .lvlPick{display:flex; align-items:center; gap:8px; margin-top:8px; transition:opacity .15s}
-  .lvlPick.off{opacity:.3}
-  .lvlPick .devOpt{flex:0 0 48px; font-size:14px}
-  .lvlRead{flex:1; display:flex; flex-direction:column; align-items:center; gap:5px; min-width:0}
-  .lvlRead .k{font-family:var(--mono); font-size:9px; letter-spacing:.22em; color:var(--slate)}
-  .lvlRead .v{
-    display:flex; align-items:center; gap:7px; font-weight:700; font-size:15px;
-    letter-spacing:.1em; color:var(--ice); white-space:nowrap;
-  }
-  .lvlRead .swatch{width:14px; height:14px; border-radius:50%; flex:none}
-  #devTag .v{color:#7CFFC2; font-size:13px; letter-spacing:.1em}
-  .hidden{display:none}
-  /* the run's next action comes first; everything else sits below it */
-  .blurb b{color:var(--flare); font-weight:500}
-  .playBtn{border:1px solid rgba(255,154,60,.55); margin-top:16px; padding:12px 22px}
-  .more{margin-top:18px; padding-top:4px; border-top:1px solid var(--line)}
-  .more .stats{margin-top:16px}
-  .overSum{font-family:var(--mono); font-size:11px; letter-spacing:.18em; color:var(--slate-lit); margin:10px 0 0}
-  .final + .winLine{margin-top:8px}
-  #title{align-self:end; margin-bottom:4vh}
-  #title h1{animation:rise .7s cubic-bezier(.2,.7,.3,1) both}
-  #title .eyebrow{animation:rise .7s .06s cubic-bezier(.2,.7,.3,1) both}
-  #title .blurb,#title .diffLabel,#title .diffs,#title .more{animation:rise .7s .12s cubic-bezier(.2,.7,.3,1) both}
-  @keyframes rise{from{opacity:0; transform:translateY(10px)} to{opacity:1; transform:none}}
-  .blink{animation:blink 1.5s steps(2,end) infinite}
-  @keyframes blink{50%{opacity:.25}}
-  @media (prefers-reduced-motion:reduce){
-    *{animation:none !important}
-  }
-  /* short screens (small phones, landscape): tighten spacing, never shrink
-     the buttons */
-  @media (max-height:700px){
-    .panel{padding-top:24px; padding-bottom:20px}
-    .eyebrow{margin-bottom:10px}
-    h1{font-size:44px}
-    .rule{margin:12px 0}
-    .blurb{font-size:13px; line-height:1.5}
-    .diffLabel{margin:12px 0 6px}
-    .diffs{gap:8px}
-    .final{font-size:46px}
-    #title{margin-bottom:0; align-self:center}
-  }
-  @media (max-height:460px){
-    #title .eyebrow,#title .rule{display:none}
-    h1{font-size:34px}
-    .blurb{max-width:48ch}
-    .panel{width:min(560px,100%)}
-    .playBtn{margin-top:10px}
-  }
-  @media (max-width:520px){
-    h1{font-size:50px} .panel{padding:30px 26px} .final{font-size:52px}
-    .read .v{font-size:19px}
-    #mute{margin-left:6px; padding:6px 8px}
-    #hud{
-      gap:10px 14px; padding:14px;
-      padding-top:max(14px, env(safe-area-inset-top));
-      padding-left:max(14px, env(safe-area-inset-left));
-      padding-right:calc(max(14px, env(safe-area-inset-right)) + 136px);
-    }
-  }
-
-/* Keep the game full bleed while the menus respect the phone's safe area. */
-.iphone #field { touch-action:none }
-.iphone #title .keys, .iphone #over .keys { display:none }
-.iphone #pausePanel .menuBtn { min-height:44px; width:100% }
-.iphone .panel { max-height:calc(100dvh - max(72px, env(safe-area-inset-top) + 54px) - max(20px, env(safe-area-inset-bottom))) }
-#pausePanel #haptics.hidden { display:none }
-
-/* Stable launch controls and compact feedback above the replay button. */
-.playBtn.blink { animation:none; color:var(--flare); background:#ff9a3c12 }
-.playBtn:active { background:#ff9a3c30 }
-#overSum { letter-spacing:.06em; line-height:1.5; color:var(--ice) }
-.lossHint,.progressNote { font-size:14px; line-height:1.4; margin:8px auto; color:var(--flare); max-width:32ch }
-#over .diffLabel { margin-top:12px }
-@media (max-width:480px) {
-  .diffs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px }
-  .diff { padding:9px 4px }
+:root {
+  color-scheme:dark;
+  --void:#070a14; --deep:#10192b; --line:#31435d; --slate:#99afca;
+  --ice:#e1f1ff; --gold:#ffda81; --hot:#ffad57; --cyan:#76e5fa;
+  --display:"Oxanium","Trebuchet MS",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,monospace;
+  --top:max(14px,env(safe-area-inset-top));
+  --bottom:max(14px,env(safe-area-inset-bottom));
+  --side:max(16px,env(safe-area-inset-left),env(safe-area-inset-right));
 }
-.playBtn:disabled { opacity:.52; cursor:default }
+*{box-sizing:border-box}
+body{margin:0;background:var(--void);color:var(--ice);font:500 15px/1.45 var(--display);overflow:hidden;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#stage,canvas,#overlay{position:absolute;inset:0;overflow:hidden}
+#stage{position:fixed}
+canvas{width:100%;height:100%;touch-action:none}
+button{border:1px solid var(--line);background:#132039;color:var(--ice);border-radius:10px;min-height:46px;min-width:44px;padding:10px 14px;cursor:pointer;font:600 15px/1.2 var(--display);transition:background .15s,border-color .15s,transform .15s}
+button:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+@media(hover:hover){button:hover{border-color:var(--ice);background:#20324e}}
+button:active{transform:scale(.98)}
+button:disabled{opacity:.5;cursor:default}
+.hidden{display:none!important}
+h1,h2,h3,p{margin:0}
+h2{font-size:28px;line-height:1.15;letter-spacing:-.02em}
+h3,.eyebrow,.diffLabel,.stat .k,.read .k,#worldNumber,.lvlRead .k{
+  text-transform:uppercase;font:500 12px/1.3 var(--mono);letter-spacing:.09em;color:var(--slate)
+}
+h3{margin:20px 0 8px;color:var(--hot)}
+
+/* The flight strip leaves the full orbit free of text. */
+#hud{position:absolute;top:var(--top);left:var(--side);right:var(--side);z-index:4;pointer-events:none;display:grid;grid-template-columns:1fr auto 1fr;grid-template-rows:auto auto auto;align-items:center;font-variant-numeric:tabular-nums}
+#stage:not(.playing) #hud>:not(#ctl),#stage.playing #mute,#stage.paused #hud{display:none}
+#hud button{pointer-events:auto}
+#ctl{grid-column:3;grid-row:1/3;justify-self:end}
+#mute,#pause{background:#0a1324db;color:var(--ice);font:500 12px var(--mono);letter-spacing:.04em}
+#pause{font-size:16px;padding:0;width:46px}
+#score{grid-area:1/1;display:flex;flex-direction:column}
+#score .v{font:700 clamp(22px,6vw,28px)/1.15 var(--display);color:#fff1d8}
+#shieldBadge{grid-area:2/1;display:flex;align-items:center;gap:5px;font:500 15px/1 var(--mono);letter-spacing:.06em;color:var(--cyan);min-height:22px}
+#shieldBadge .k,#combo .k,#devTag .v{display:none}
+#shieldBadge.empty{color:#889fbf}
+#shieldBadge.hit{color:#ff737d}
+#combo{grid-area:2/1;justify-self:start;margin-left:76px;font:700 14px var(--mono);color:var(--hot);opacity:0}
+#combo.on{opacity:1}
+#world{grid-column:2;grid-row:1/3;display:grid;text-align:center;gap:3px}
+#worldNumber{letter-spacing:.05em}
+#worldName{font-size:clamp(13px,3.9vw,18px);color:#f2f7ff}
+#devTag{grid-area:1/3;justify-self:end;margin-right:54px}
+#devTag .k{color:#82ffd1}
+#track{grid-column:1/-1;grid-row:3;margin-top:7px;background:#35476099;height:3px;border-radius:3px}
+#track i,.achBar i{display:block;height:100%;border-radius:inherit}
+#track i{transform-origin:left;transform:scaleX(0);background:var(--cyan);box-shadow:0 0 8px #76e5fa6b}
+#track.cannon i{background:var(--gold)}
+#achToast{position:absolute;z-index:5;top:calc(var(--top) + 88px);left:50%;pointer-events:none;opacity:0;transform:translate(-50%,-6px);display:flex;align-items:center;gap:7px;color:var(--gold);font:600 14px var(--display);background:#121726f5;border:1px solid #ab8645;border-radius:20px;padding:6px 13px;white-space:nowrap;transition:.2s}
+#achToast.show{opacity:1;transform:translate(-50%,0)}
+
+/* Menu and dialogs */
+#overlay{display:grid;place-items:center;pointer-events:none;padding:calc(var(--top) + 54px) var(--side) var(--bottom)}
+.panel{position:relative;pointer-events:auto;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;text-align:center;width:min(100%,424px);padding:24px;
+  max-height:calc(100vh - var(--top) - var(--bottom) - 54px);
+  max-height:calc(100dvh - var(--top) - var(--bottom) - 54px);
+  border-radius:22px;border:1px solid #405473;background:linear-gradient(155deg,#15243af7,#0a1020fa 70%);box-shadow:0 18px 60px #0007,inset 0 1px #ffffff12;scrollbar-width:thin}
+#title{align-self:end;margin-bottom:clamp(0px,calc(15vh - 103px),14vh);border-color:#52678299;background:linear-gradient(165deg,#172840f5,#0a1122fa 70%)}
+#title .eyebrow{color:var(--cyan);letter-spacing:.18em}
+h1{color:#ffedcb;letter-spacing:.12em;text-indent:.12em;font-size:clamp(46px,12vw,68px);line-height:1.1;margin-top:5px;text-shadow:0 0 26px #f996482d}
+.bestLine{color:var(--slate);font:500 13px var(--mono)}
+.bestLine span{color:var(--gold);font-size:16px}
+.blurb,.lossHint,.progressNote,.goalIntro,#settings p{font-size:15px;line-height:1.45;color:#bbd0e7;text-wrap:pretty;margin:14px auto}
+.blurb b{color:white}
+.diffLabel{margin:16px 0 8px}
+.diffs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.diff{font:500 13px var(--mono);padding:6px 1px;color:#b7c9df;text-transform:capitalize}
+.diff[aria-pressed=true]{border-color:var(--cyan);background:#194053;color:#bdffff;box-shadow:inset 0 -3px var(--cyan)}
+.playBtn,#resumeBtn{display:block;width:100%;margin:15px auto 0;min-height:54px;font-size:18px;font-weight:700;letter-spacing:.1em;background:linear-gradient(105deg,#ffd388,#ff9f4c);border:1px solid #ffcd8b;color:#1c1520;box-shadow:0 4px 24px #f2913029}
+.playBtn:hover,#resumeBtn:hover{filter:brightness(1.07)}
+.actions{display:flex;gap:8px;margin-top:10px}
+.actions button{font-size:14px;padding:10px 8px;flex:1 1 auto}
+.achBtn span{color:var(--gold);font-size:13px;white-space:nowrap}
+.installBtn,#menuBtn,#pauseMenuBtn,#achBack{color:#b5cce5;border-color:transparent;background:transparent;margin-top:4px}
+.installBtn{font-size:14px;margin-bottom:-10px}
+.practice{font:500 13px var(--mono);color:#7cffc2;margin-top:8px}
+.closeX{display:block;position:sticky;top:-16px;z-index:2;margin:-12px -12px -30px auto;padding:0;background:#16253c;font-size:22px;border-radius:50%}
+.popup h2{padding:0 30px;overflow-wrap:anywhere}
+#settings p{margin:8px 0;text-align:left}
+#settings .soundSwitch,#settings .menuBtn,#pausePanel .menuBtn{width:100%;margin-top:12px}
+#devBox{margin-top:14px}
+.devToggle,.devOpt{font:500 12px var(--mono);padding:9px 5px}
+.devToggle{width:100%}
+#devBox [aria-pressed=true],.soundSwitch[aria-pressed=true],#haptics[aria-pressed=true]{color:#8cf3e2;border-color:#357a7c}
+.devRow,.lvlPick{display:flex;gap:6px;margin-top:8px}
+.devRow button,.lvlRead{flex:1}
+.lvlRead{display:grid;place-items:center;font-size:13px}
+.lvlPick.off{opacity:.5}
+.swatch{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px}
+.steps{list-style:none;margin:14px 0;padding:0;text-align:left}
+.steps li{display:flex;gap:12px;margin:12px 0}
+.steps .num{color:var(--cyan)}
+.steps svg{width:18px;height:20px}
+.stepsNote{font-size:14px;color:var(--slate)}
+#pausePanel{width:min(100%,360px)}
+#equipment{margin-top:12px;color:#bad0e5;font-size:14px}
+#equipment p+p{margin-top:8px}
+#equipment b{display:block;color:#ffc2dc;font:500 13px var(--mono)}
+#pausePanel #pauseMenuBtn{margin:4px auto 0}
+
+/* Results and goals */
+.final{font-size:clamp(42px,12vw,60px);font-weight:700;line-height:1.15;color:#ffedcb}
+.winLine,.win .final,#earnedRun p{color:var(--gold)}
+.overSum{font:500 13px/1.5 var(--mono);color:var(--cyan);margin-top:6px}
+#over .lossHint{margin:8px auto;color:var(--ice)}
+#over .diffLabel{margin-top:10px}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;margin-top:14px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.stat{display:grid;gap:4px;text-align:left;background:var(--deep);padding:10px 12px}
+.stat .k{font-size:11px;letter-spacing:.04em}
+.stat .v{font:500 15px var(--mono);overflow-wrap:anywhere}
+#overBuffs .list{display:flex;flex-wrap:wrap;justify-content:center;gap:5px}
+.chip{border:1px solid;border-radius:6px;font:500 12px var(--mono);padding:4px 7px}
+.achBar{height:5px;background:var(--line);margin:10px 0;border-radius:8px}
+.achBar i{background:var(--gold)}
+#achList{text-align:left}
+#achList h3,.ach .n{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+#achList h3{margin-top:24px}
+.ach{padding:12px 0;border-top:1px solid var(--line)}
+.ach .n{font-size:17px;font-weight:700}
+.ach .n span{color:var(--slate);font:500 12px var(--mono);white-space:nowrap}
+.ach.earned .n span{color:var(--gold)}
+.ach .d{color:#bed0e7;font-size:15px;margin-top:3px}
+.goalMeter{display:flex;align-items:center;gap:10px;font:500 12px var(--mono);color:#b1ddf4;margin-top:8px}
+progress{width:0;flex:1;height:6px;border:none;accent-color:var(--cyan);border-radius:8px;overflow:hidden;background:var(--line)}
+progress::-webkit-progress-bar{background:var(--line)}
+progress::-webkit-progress-value{background:var(--cyan)}
+@media(max-width:420px){
+  .panel{padding:20px 16px}
+  .diffs{grid-template-columns:1fr 1fr}
+  .diff{font-size:14px}
+  .closeX{margin-right:-8px;top:-14px}
+  #devTag{margin-right:49px}
+  #devTag .k{font-size:10px}
+}
+@media(max-height:730px){
+  #title{margin-bottom:0}
+  .panel{padding-top:16px;padding-bottom:16px}
+  .blurb{font-size:14px;margin:9px auto}
+  .diffLabel{margin-top:10px}
+  h1{font-size:42px}
+  #title .playBtn{margin-top:10px}
+}
+@media(max-height:500px){
+  #achToast{display:none}
+  #hud{top:6px}
+  #worldName,.read .k{display:none}
+  #title .eyebrow,#title .blurb{display:none}
+  #title h1{font-size:30px}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

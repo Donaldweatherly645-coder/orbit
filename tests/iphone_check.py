@@ -18,7 +18,7 @@ for f in resources | paths('PBXSourcesBuildPhase'):
     assert (ios / f).exists(), f
 page = (root/'index.html').read_text()
 for file in re.findall(r'<script src="([^"]+)"', page) + ['index.html','styles.css','music','icons','manifest.webmanifest']:
-    assert '../'+file in resources, file
+    assert '../'+file.split('?')[0] in resources, file
 assert 'Assets.xcassets' in resources
 assert 'Orbit.swift' in paths('PBXSourcesBuildPhase')
 icon = ios/'Assets.xcassets/AppIcon.appiconset'

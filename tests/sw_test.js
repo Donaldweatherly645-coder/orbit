@@ -87,9 +87,10 @@ async function freshInstall() {
   // 1. offline startup from the GitHub Pages subpath
   await freshInstall();
   online = false;
-  for (const file of ['styles.css', 'effects.js', 'lighting.js', 'balance.js', 'runtime.js']) {
+  const appFiles = [...page.matchAll(/(?:href|src)="([\w.-]+\.(?:css|js)(?:\?[^"]*)?)"/g)].map(m => m[1]);
+  for (const file of appFiles) {
     const asset = await get(file);
-    check('offline: ' + file, asset.body === file);
+    check('offline: ' + file, asset && asset.body === file.split('?')[0]);
   }
   let r = await get('./', 'navigate');
   check('offline: opening /orbit/ starts the game', r && r.body === '<game v1>', r && r.body);

@@ -57,7 +57,7 @@ if fix:
 sw = open('sw.js', encoding='utf-8').read()
 core = re.search(r"const CORE = \[(.*?)\];", sw, re.S)
 for p in re.findall(r"'([^']+)'", core.group(1) if core else ''):
-    if p != './' and not os.path.exists(p):
+    if p != './' and not os.path.exists(p.split('?')[0]):
         problems.append(f"sw.js precaches '{p}', which doesn't exist")
 m = json.load(open('manifest.webmanifest', encoding='utf-8'))
 for icon in m.get('icons', []):

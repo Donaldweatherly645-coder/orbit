@@ -28,19 +28,20 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oxanium:wght@300;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=2">
 </head>
 <body>
 <div id="stage">
   <canvas id="field"></canvas>
 
-  <div id="achToast"><div class="k">ACHIEVEMENT UNLOCKED</div><div class="n" id="achToastName"></div></div>
+  <div id="achToast" role="status"><div class="k">★</div><div class="n" id="achToastName"></div></div>
   <div id="hud">
     <div class="read" id="score"><span class="k">SCORE</span><span class="v">0</span></div>
     <div class="read hidden" id="devTag"><span class="k">DEV</span><span class="v">GOD</span></div>
-    <div class="read" id="best"><span class="k">BEST</span><span class="v">0</span></div>
+    <div id="world"><span id="worldNumber"></span><strong id="worldName">Dormant</strong></div>
+    <div id="track" role="progressbar" aria-label="Progress to next planet" aria-valuemin="0" aria-valuemax="100"><i id="trackFill"></i></div>
     <div class="read" id="shieldBadge"><span class="k">SHIELD</span><span class="v">●</span></div>
-    <div class="read" id="combo"><span class="k">CHAIN</span><span class="v">x1</span></div>
+    <div class="read" id="combo" aria-label="Spark multiplier"><span class="k">CHAIN</span><span class="v">x1</span></div>
     <div id="ctl">
       <button id="mute" type="button" aria-pressed="false">TAP FOR SOUND</button>
       <button id="pause" type="button" class="hidden" aria-label="Pause">&#10074;&#10074;</button>
@@ -50,25 +51,36 @@
 
   <div id="overlay">
     <div class="panel" id="title">
-      <p class="eyebrow">SINGLE-BUTTON ARCADE</p>
+      <p class="eyebrow">One button · 20 worlds</p>
       <h1>ORBIT</h1>
-      <div class="rule"></div>
-      <p class="blurb"><b>Tap to reverse direction.</b> Dodge rocks and UFO fire. Collect shields to absorb hits and sparks to reach planet 20 faster. Outlast the Mothership.</p>
-      <p class="diffLabel">DIFFICULTY</p>
+      <p class="bestLine">Personal best <span id="titleBest">0</span></p>
+      <p class="blurb"><b>Tap to reverse.</b> Dodge rocks and UFO fire.<br>Collect sparks to reach the next planet faster.</p>
+      <p class="diffLabel">Difficulty</p>
       <div class="diffs" role="group" aria-label="Difficulty" data-diffs>
         <button class="diff" type="button" data-diff="easy">EASY</button>
         <button class="diff" type="button" data-diff="normal">NORMAL</button>
         <button class="diff" type="button" data-diff="hard">HARD</button>
         <button class="diff" type="button" data-diff="extreme">EXTREME</button>
       </div>
-      <button class="prompt blink playBtn" type="button">PRESS TO LAUNCH</button>
-      <div class="more">
-        <div class="moreRow">
-          <p class="bestLine">BEST <span id="titleBest">0</span></p>
-          <button class="achBtn" type="button" data-ach-open>ACHIEVEMENTS <span data-ach-count>0/0</span></button>
-        </div>
-        <div class="moreRow" id="titleRow2">
-          <button class="installBtn hidden" type="button" id="installBtn">&#8681; PLAY OFFLINE</button>
+      <button class="prompt playBtn" id="launch" type="button">PLAY</button>
+      <p id="practice" class="practice hidden">Practice · Records off</p>
+      <div class="actions">
+        <button class="achBtn" type="button" data-ach-open>Achievements <span data-ach-count>0/16</span></button>
+        <button class="menuBtn" type="button" data-settings>Settings</button>
+      </div>
+      <button class="installBtn hidden" type="button" id="installBtn">Play offline ↓</button>
+    </div>
+
+    <div class="panel hidden popup" id="settings" role="dialog" aria-label="Settings">
+      <button class="closeX" type="button" data-popup-close aria-label="Close settings">×</button>
+      <h2>Settings</h2>
+      <button class="menuBtn soundSwitch" type="button" data-sound>Sound</button>
+      <h3>How to play</h3>
+      <p>Tap, click or press Space to reverse. A red arc marks an incoming rock. Turn back before a trapped rock blocks your path.</p>
+      <p>Each shield absorbs one hit. Each spark saves one second and builds your multiplier. Missing a spark resets the chain.</p>
+      <p>Reach planet 20 and survive until the planet cannon fires.</p>
+      <h3>Practice</h3>
+      <p>God Mode and starting beyond planet 1 disable records and achievements.</p>
           <div id="devBox">
             <button class="devToggle" type="button" id="devToggle" aria-pressed="false">DEV MODE: OFF</button>
             <div id="devTools" class="hidden">
@@ -86,17 +98,14 @@
               </div>
             </div>
           </div>
-        </div>
-        <div class="keys">
-          <span class="key">CLICK</span><span class="key">SPACE</span><span class="key">TAP</span>
-        </div>
-      </div>
+      <button class="menuBtn" type="button" data-popup-close>Done</button>
     </div>
 
-    <div class="panel hidden popup" id="achPanel">
+    <div class="panel hidden popup" id="achPanel" role="dialog" aria-label="Achievements">
       <button class="closeX" type="button" id="achClose" aria-label="Close achievements">&#10005;</button>
-      <p class="eyebrow">ACHIEVEMENTS</p>
-      <p class="bestLine">UNLOCKED <span data-ach-count>0/0</span></p>
+      <h2>Achievements</h2>
+      <p class="goalIntro">Each goal takes one run. Any difficulty counts unless a mode is named.</p>
+      <p class="bestLine">UNLOCKED <span data-ach-count>0/16</span></p>
       <div class="achBar" aria-hidden="true"><i id="achBarFill"></i></div>
       <div id="achList"></div>
       <button class="prompt" type="button" id="achBack">BACK</button>
@@ -121,6 +130,8 @@
       <p class="eyebrow">PAUSED</p>
       <p class="progressNote" id="pauseProgress"></p>
       <button class="prompt" type="button" id="resumeBtn">&#9654; RESUME</button>
+      <button class="menuBtn soundSwitch" type="button" data-sound>Sound</button>
+      <div id="equipment"></div>
       <button class="menuBtn hidden" type="button" id="haptics" aria-pressed="true">HAPTICS ON</button>
       <button class="menuBtn" type="button" id="pauseMenuBtn">BACK TO MAIN MENU</button>
     </div>
@@ -138,8 +149,10 @@
         <button class="diff" type="button" data-diff="hard">HARD</button>
         <button class="diff" type="button" data-diff="extreme">EXTREME</button>
       </div>
-      <button class="prompt blink playBtn" type="button" id="againPrompt">PRESS TO RELAUNCH</button>
+      <button class="prompt playBtn" type="button" id="againPrompt">PLAY AGAIN</button>
+      <p id="practiceResult" class="practice hidden">Practice · Records off</p>
       <button class="menuBtn" type="button" id="menuBtn">BACK TO MAIN MENU</button>
+      <div id="earnedRun"></div>
       <div class="more" id="overMore">
         <div class="stats">
           <div class="stat"><span class="k">TIME ALOFT</span><span class="v" id="stTime">0.0s</span></div>
@@ -151,7 +164,8 @@
           <div class="stat"><span class="k">BUFFS</span><span class="v" id="stBuffs">0</span></div>
           <div class="stat"><span class="k">ALL-TIME BUFFS</span><span class="v" id="stBuffsAll">0</span></div>
         </div>
-        <button class="achBtn" type="button" data-ach-open>ACHIEVEMENTS <span data-ach-count>0/0</span></button>
+        <div class="actions"><button class="achBtn" type="button" data-ach-open>Achievements <span data-ach-count>0/16</span></button>
+        <button class="menuBtn" type="button" data-settings>Settings</button></div>
         <div id="overBuffs" class="hidden">
           <p class="diffLabel">BUFFS COLLECTED</p>
           <div class="list" id="overBuffsList"></div>
@@ -161,7 +175,7 @@
   </div>
 </div>
 
-<script src="balance.js"></script>
+<script src="balance.js?v=2"></script>
 <script src="effects.js"></script>
 <script src="lighting.js"></script>
 <script src="runtime.js"></script>
@@ -209,7 +223,10 @@
 
   const el = {
     score: document.querySelector('#score .v'),
-    best: document.querySelector('#best .v'),
+    world: document.getElementById('worldNumber'),
+    worldName: document.getElementById('worldName'),
+    track: document.getElementById('track'),
+    fill: document.getElementById('trackFill'),
     combo: document.getElementById('combo'),
     comboV: document.querySelector('#combo .v'),
     mute: document.getElementById('mute'),
@@ -265,7 +282,7 @@
     W = cv.clientWidth; H = cv.clientHeight;
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    cx = W / 2; cy = state === 'menu' ? H * 0.38 : H / 2;
+    cx = W / 2; cy = state === 'menu' ? H * 0.235 : H / 2;
     u = Math.max(0.42, Math.min(W, H) / 700);
     if (hadSize) {
       const ratio = u / oldScale;
@@ -293,15 +310,18 @@
   /* ---------- audio ---------- */
   let actx = null, muted = false;
   // Sound is "on" once the browser has allowed audio and you haven't muted
-  // it. The one sound button (top right, on every screen) always names what
-  // tapping it will do.
+  // it. Menu and pause controls reflect the same audio state.
   let audioReady = false, soundAtPress = null, paused = false;
   const soundOn = () => !muted && audioReady;
   function syncSound() {
     const on = soundOn();
     el.mute.textContent = on ? 'TAP TO MUTE' : 'TAP FOR SOUND';
     el.mute.setAttribute('aria-pressed', String(on));
-    el.mute.classList.toggle('off', !on);
+
+    document.querySelectorAll('[data-sound]').forEach(b => {
+      b.textContent = on ? 'Sound on' : 'Sound off';
+      b.setAttribute('aria-pressed', String(on));
+    });
   }
   function ac() {
     if (!actx) {
@@ -740,6 +760,9 @@
     }
   });
 
+  document.querySelectorAll('[data-sound]').forEach(b => b.addEventListener('click', () => el.mute.click()));
+  syncSound();
+
   function ufoPlan() {
     const sc = UFO_SCALE[difficulty], uc = UFO_DIFF[difficulty];
     // spread across the planets, leaning slightly early, so each extra UFO
@@ -908,6 +931,7 @@
     else if (!echoBank) { echoCount = 0; echoBank = 1; float(px(), py() - 40 * u, 'ECHO BANKED', UI.shield); sfx.near(); }
   }
   function shieldGainFx(text) {
+    trackGoal('full', Math.floor(100 * shields / shieldMax()));
     syncHud();
     float(px(), py() - 40 * u, text, UI.shield);
     burst(px(), py(), REDUCE ? 8 : 22, UI.shield, 140 * u);
@@ -929,6 +953,10 @@
 
   function reset(menu) {
     fx.reset();
+    clearToast();
+    earnedRun.length = 0;
+    tookHit = false;
+    lastSecond = -1;
     pendingClear = false;
     clock.reset();
     player.a = -Math.PI / 2; player.dir = 1; player.trail.length = 0;
@@ -978,13 +1006,15 @@
     .forEach((id) => { devEl[id] = document.getElementById(id); });
   function renderDev() {
     try { saves.setItem('orbit.dev', JSON.stringify(dev)); } catch (e) {}
-    const onOff = (b, label, on) => { b.textContent = label + ': ' + (on ? 'ON' : 'OFF'); b.setAttribute('aria-pressed', String(on)); };
+    const onOff = (b, label, on) => { b.textContent = label + ' · ' + (on ? 'ON' : 'OFF'); b.setAttribute('aria-pressed', String(on)); };
     onOff(devEl.devToggle, 'DEV MODE', dev.on);
     onOff(devEl.devGod, 'GOD MODE', dev.god);
     onOff(devEl.devLvl, 'LEVEL SELECT', dev.lvl);
     devEl.devTools.classList.toggle('hidden', !dev.on);
     devEl.lvlPick.classList.toggle('off', !dev.lvl);
     devEl.lvlDown.disabled = devEl.lvlUp.disabled = !dev.lvl;
+    for (const id of ['practice', 'practiceResult'])
+      document.getElementById(id).classList.toggle('hidden', !devGod() && devLevel() === 1);
     const ps = PLANET_STAGES[dev.level - 1];
     devEl.lvlNum.textContent = dev.level;
     devEl.lvlName.textContent = ps.label + (dev.level === LAST ? ' + BOSS' : '');
@@ -1015,9 +1045,9 @@
       planetStage = lv - 2;
       if (lv === LAST) bossDelay = 3;
     }
-    // a dev run can't set a best score, so its DEV tag takes BEST's spot
+    // Surface practice mode throughout the run.
     devEl.devTag.classList.toggle('hidden', !devRun);
-    document.getElementById('best').classList.toggle('hidden', devRun);
+    syncWorld();
     devEl.devTag.lastElementChild.textContent =
       [devGod() && 'GOD', lv > 1 && 'P' + lv].filter(Boolean).join(' ');
     state = 'play';
@@ -1046,7 +1076,17 @@
       if (paused || state !== 'play') return;
       paused = true;
       document.getElementById('pauseProgress').textContent = progressNote();
+      clearToast();
+      saveProgress();
+      const upgrades = ITEMS.filter(it => it.id !== 'patch' && has(it.id));
+      const details = upgrades.map(it => {
+        const desc = it.id === 'last' && lastStandUsed ? 'Used this run' : it.desc;
+        return '<p><b>' + it.name + '</b>' + desc + '</p>';
+      });
+      document.getElementById('equipment').innerHTML = '<p>Personal best · ' + best.toLocaleString() + '</p>' +
+        (details.length ? '<h3>Run upgrades</h3>' + details.join('') : '');
       el.pausePanel.classList.remove('hidden');
+      el.pausePanel.scrollTop = 0;
       if (actx) actx.suspend().catch(() => {});
       document.getElementById('resumeBtn').focus({ preventScroll: true });
       return;
@@ -1084,7 +1124,9 @@
     reset(true);
     el.over.classList.add('hidden');
     el.title.classList.remove('hidden');
-    document.getElementById('titleRow2').appendChild(devEl.devBox);
+    el.title.scrollTop = 0;
+    renderAch();
+
     el.overlay.scrollTop = 0;
     if (actx) { musicStop(false); menuStart(); }
   }
@@ -1111,63 +1153,122 @@
   }
   /* ---------- achievements ---------- */
   // Earned once, saved on this device. Dev runs never count.
-  const ACHIEVEMENTS = [
-    { id: 'orbit30', icon: '\u25CE', name: 'FIRST ORBIT',      desc: 'Survive 30 seconds' },
-    { id: 'iron',    icon: '\u25C9', name: 'IRON NERVES',      desc: 'Survive 3 minutes in one run' },
-    { id: 'cadet',   icon: '\u2605', name: 'CADET',            desc: 'Reach planet 5 on EASY' },
-    { id: 'pilot',   icon: '\u2605', name: 'PILOT',            desc: 'Reach planet 5 on NORMAL' },
-    { id: 'ace',     icon: '\u2605', name: 'ACE',              desc: 'Reach planet 5 on HARD' },
-    { id: 'legend',  icon: '\u2605', name: 'LEGEND',           desc: 'Reach planet 5 on EXTREME' },
-    { id: 'half',    icon: '\u25D0', name: 'HALFWAY THERE',    desc: 'Reach planet 10' },
-    { id: 'ascend',  icon: '\u25CF', name: 'ASCENDANT',        desc: 'Reach planet 20' },
-    { id: 'win',     icon: '\u2726', name: 'MISSION COMPLETE', desc: 'Beat the Mothership' },
-    { id: 'winx',    icon: '\u2739', name: 'EXTREME VICTOR',   desc: 'Beat the Mothership on EXTREME' },
+  // Keep the original award IDs. A separate record stores the highest
+  // single-run progress, never a sum across attempts.
+  const goals = [
+    ['Survival', [
+      ['orbit30','First Orbit','Survive 30 seconds.',30,'s'],
+      ['iron','Iron Nerves','Survive 3 minutes.',180,'s']
+    ]],
+    ['Exploration', [
+      ['start','Getting Started','Reach planet 2.',2],
+      ['cadet','Cadet','Reach planet 5 on Easy.',5],
+      ['pilot','Pilot','Reach planet 5 on Normal.',5],
+      ['ace','Ace','Reach planet 5 on Hard.',5],
+      ['legend','Legend','Reach planet 5 on Extreme.',5],
+      ['half','Halfway There','Reach planet 10.',10],
+      ['ascend','Ascendant','Reach planet 20.',20]
+    ]],
+    ['Mastery', [
+      ['close','Close Call','Graze 10 rocks without touching them.',10],
+      ['collector','Spark Collector','Collect 25 sparks.',25],
+      ['chain','Chain Reaction','Reach ×9 without letting a spark expire.',9],
+      ['clean','Untouchable','Reach planet 3 without taking a hit, even with shields.',3],
+      ['full','Fully Protected','Fill every shield slot at once on any difficulty.',100,'%']
+    ]],
+    ['Victory', [
+      ['win','Mission Complete','Survive until the cannon destroys the Mothership.'],
+      ['winx','Extreme Victor','Defeat the Mothership on Extreme.']
+    ]]
   ];
-  let achGot = {};
-  try { achGot = JSON.parse(saves.getItem('orbit.ach') || '{}') || {}; } catch (e) { achGot = {}; }
+  const awards = new Map(goals.flatMap(([, rows]) => rows.map(row => [row[0], row])));
+  const earnedRun = [];
+  let tookHit = false, lastSecond = -1;
+  function loadRecord(key) {
+    try {
+      const value = JSON.parse(saves.getItem(key));
+      if (value && typeof value === 'object' && !Array.isArray(value)) return value;
+    } catch (_) {}
+    return {};
+  }
+  const achGot = loadRecord('orbit.ach');
+  const records = loadRecord('orbit.progress');
+  function saveProgress() {
+    if (devRun) return;
+    try { saves.setItem('orbit.progress', JSON.stringify(records)); } catch (_) {}
+  }
   const achToastQ = [];
-  let achToastBusy = false;
+  let toastTimer = 0;
+  function clearToast() {
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = 0;
+    achToastQ.length = 0;
+    document.getElementById('achToast').classList.remove('show');
+  }
   function unlock(id) {
     if (devRun || achGot[id]) return;
     achGot[id] = Date.now();
-    try { saves.setItem('orbit.ach', JSON.stringify(achGot)); } catch (e) {}
-    const a = ACHIEVEMENTS.find((x) => x.id === id);
-    achToastQ.push(a.icon + '  ' + a.name);
-    // wait a tick so achievements earned by the same event share one banner
-    setTimeout(nextAchToast, 0);
-    renderAch();
+    try { saves.setItem('orbit.ach', JSON.stringify(achGot)); } catch (_) {}
+    const name = awards.get(id)[1];
+    earnedRun.push({name});
+    if (state !== 'play') return;
+    achToastQ.push(name);
+    if (!toastTimer) toastTimer = setTimeout(nextAchToast, 0);
   }
   function nextAchToast() {
-    if (achToastBusy || !achToastQ.length) return;
-    achToastBusy = true;
+    toastTimer = 0;
+    if (!achToastQ.length || state !== 'play') return;
     const names = achToastQ.splice(0);
-    document.querySelector('#achToast .k').textContent =
-      names.length > 1 ? names.length + ' ACHIEVEMENTS UNLOCKED' : 'ACHIEVEMENT UNLOCKED';
-    document.getElementById('achToastName').innerHTML = names.map((n) =>
-      n.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))).join('<br>');
+    document.getElementById('achToastName').textContent =
+      names.length === 1 ? names[0] : names.length + ' goals earned';
     const t = document.getElementById('achToast');
     t.classList.add('show');
-    chime([659, 831, 988, 1319], 0.08, 0, 'triangle', 0.06);
-    setTimeout(() => { t.classList.remove('show'); setTimeout(() => { achToastBusy = false; nextAchToast(); }, 400); }, 2600);
+    toastTimer = setTimeout(() => {
+      t.classList.remove('show');
+      toastTimer = setTimeout(nextAchToast, 250);
+    }, 1850);
   }
-  // checked every frame of a run (cheap: a handful of comparisons)
-  const PLANET5 = { easy: 'cadet', normal: 'pilot', hard: 'ace', extreme: 'legend' };
+  function trackGoal(id, value) {
+    if (devRun || achGot[id]) return;
+    const target = awards.get(id)[3];
+    if (value > (records[id] || 0)) records[id] = Math.min(target, value);
+    if (value >= target) unlock(id);
+  }
+  const PLANET5 = { easy:'cadet', normal:'pilot', hard:'ace', extreme:'legend' };
   function checkAch() {
-    if (elapsed >= 30) unlock('orbit30');
-    if (elapsed >= 180) unlock('iron');
-    if (planetStage >= 4) unlock(PLANET5[difficulty]);
-    if (planetStage >= 9) unlock('half');
-    if (planetStage >= 19) unlock('ascend');
+    if (devRun) return;
+    const seconds = Math.floor(elapsed + 1e-8);
+    if (seconds !== lastSecond) {
+      lastSecond = seconds;
+      trackGoal('orbit30', seconds);
+      trackGoal('iron', seconds);
+      if (seconds && seconds % 10 === 0) saveProgress();
+    }
+    const planet = planetStage + 1;
+    trackGoal('start', planet);
+    trackGoal(PLANET5[difficulty], planet);
+    trackGoal('half', planet);
+    trackGoal('ascend', planet);
+    if (!tookHit) trackGoal('clean', planet);
   }
   function renderAch() {
-    const n = ACHIEVEMENTS.filter((a) => achGot[a.id]).length;
-    document.querySelectorAll('[data-ach-count]').forEach((e) => { e.textContent = n + '/' + ACHIEVEMENTS.length; });
-    document.getElementById('achList').innerHTML = ACHIEVEMENTS.map((a) =>
-      '<div class="ach' + (achGot[a.id] ? '' : ' locked') + '"><span class="ico" aria-hidden="true">' + (achGot[a.id] ? a.icon : '\u25CC') +
-      '</span><div class="txt"><div class="n">' + a.name + '</div><div class="d">' + a.desc + '</div></div>' +
-      '<span class="tag">' + (achGot[a.id] ? 'EARNED' : 'LOCKED') + '</span></div>').join('');
-    const bar = document.getElementById('achBarFill');
-    if (bar) bar.style.width = (100 * n / ACHIEVEMENTS.length) + '%';
+    const n = [...awards.keys()].filter(id => achGot[id]).length;
+    document.querySelectorAll('[data-ach-count]').forEach(e => e.textContent = n + '/' + awards.size);
+    document.getElementById('achBarFill').style.width = (100*n/awards.size) + '%';
+    document.getElementById('achList').innerHTML = goals.map(([group, rows]) => {
+      const count = rows.filter(([id]) => achGot[id]).length;
+      const header = '<h3>' + group + '<span>' + count + ' / ' + rows.length + '</span></h3>';
+      return header + rows.map(([id, name, desc, target, unit = '']) => {
+        const done = !!achGot[id];
+        const high = Math.min(target || 0, Math.max(0, Number(records[id]) || 0));
+        const meter = done || !target ? '' :
+          '<div class="goalMeter"><progress max="' + target + '" value="' + high +
+          '" aria-label="' + name + ' personal best"></progress>Best ' + high + unit + ' / ' + target + unit + '</div>';
+        return '<div class="ach ' + (done ? 'earned' : 'locked') + '"><div class="n">' +
+          name + '<span>' + (done ? '✓ Earned' : 'Locked') + '</span></div><div class="d">' +
+          desc + '</div>' + meter + '</div>';
+      }).join('');
+    }).join('');
   }
   // the list opens over whichever screen you were on, and BACK returns there
   let achFrom = null;
@@ -1180,6 +1281,7 @@
     achPanel.classList.remove('hidden');
     achPanel.scrollTop = 0; el.overlay.scrollTop = 0;
   }));
+  document.querySelectorAll('[data-settings]').forEach(b => b.addEventListener('click', () => openPopup(document.getElementById('settings'))));
   function closeAch() {
     document.querySelectorAll('.popup').forEach((p) => p.classList.add('hidden'));
     (achFrom || el.title).classList.remove('hidden');
@@ -1207,6 +1309,9 @@
     showResults();
   }
   function showResults(cause) {
+    clearToast();
+    saveProgress();
+    renderAch();
     const s = Math.floor(score);
     const record = s > best && !devRun;
     const hint = document.getElementById('lossHint');
@@ -1228,8 +1333,8 @@
       PLANET_STAGES[planetStage].label + ' · ' + elapsed.toFixed(1) + 's' + (record ? ' · NEW BEST' : '');
     el.over.classList.toggle('win', won);
     el.overEyebrow.textContent = (won ? 'MISSION COMPLETE' : 'ORBIT LOST') + (devRun ? ' \u00b7 DEV RUN' : '');
-    // the dev controls follow you to the game-over screen
-    document.getElementById('overMore').appendChild(devEl.devBox);
+    document.getElementById('earnedRun').innerHTML = earnedRun.length ?
+      '<h3>Earned this run</h3>' + earnedRun.map(a => '<p>★ ' + a.name + '</p>').join('') : '';
     el.winLine.classList.toggle('hidden', !won);
     renderOverBuffs();
     el.titleBest.textContent = best.toLocaleString();
@@ -1288,19 +1393,7 @@
   function press(e) {
     // a list is open on top of the menu: no tap or key may launch from here
     if (achOpen() || paused || e?.isPrimary === false) return;
-    const t = e && e.target;
-    if (t && t.closest) {
-      const btn = t.closest('button');
-      if (btn) {
-        // real controls (mute/difficulty) handle themselves; only the play
-        // button should ever launch from a click
-        if (!btn.classList.contains('playBtn')) return;
-      } else if (t.closest('.panel')) {
-        // a stray tap on the panel itself (between controls) shouldn't
-        // launch -- only the play button, or a tap/click outside the panel
-        return;
-      }
-    }
+    if (e?.target?.closest?.('button, .panel') && state === 'play') return;
     if (state === 'play') {
       player.dir *= -1; sfx.flip();
       player.trail.length = 0;
@@ -1310,13 +1403,14 @@
       start();
     }
   }
-  window.addEventListener('pointerdown', press);
-  // Assistive activation can dispatch a click with no preceding pointer.
-  document.querySelectorAll('.playBtn').forEach(button => button.addEventListener('click', e => {
-    if (e.detail === 0 && (state === 'menu' || state === 'over')) press(e);
+  // Flight responds on contact. Menu buttons wait for a completed tap,
+  // so dragging the results panel over Play Again never restarts a run.
+  window.addEventListener('pointerdown', e => { if (state === 'play') press(e); });
+  document.querySelectorAll('.playBtn').forEach(button => button.addEventListener('click', () => {
+    if ((button.id === 'launch' && state === 'menu') || (button.id === 'againPrompt' && state === 'over')) press(null);
   }));
   window.addEventListener('keydown', (e) => {
-    if (e.defaultPrevented) return;
+    if (e.defaultPrevented || achOpen()) return;
     if (e.code === 'Space' || e.code === 'ArrowLeft' || e.code === 'ArrowRight' || e.code === 'Enter') {
       // a focused button owns the key; don't steal it to flip the ship --
       // except the play button itself, which Space/Enter should activate
@@ -1404,6 +1498,7 @@
   }
   function takeHit(x, y, cause) {
     if (graceT > 0 || devGod()) return 'grace';
+    tookHit = true;
     if (shields > 0) { shieldAbsorb(x, y); return 'absorbed'; }
     if (has('last') && !lastStandUsed) {
       // the save: the hit is cancelled (the caller removes what hit you),
@@ -1415,7 +1510,7 @@
       // Only remove the colliding item in its loop. Clearing the other
       // arrays mid-iteration can invalidate the next index or erase a distant rock.
       pendingClear = true;
-      announce('LAST STAND', 'FATAL HIT SURVIVED', UI.upgrade);
+      announce('LAST STAND', 'HIT SURVIVED', UI.upgrade);
       sfx.nova();
       if (slowT <= 0) { slowT = slowLen(); sfx.slowIn(); musicSlow(true); }
       return 'absorbed';
@@ -1648,7 +1743,7 @@
 
   /* ---------- update ---------- */
   function recentre(dt) {
-    const target = state === 'menu' ? H * 0.38 : H / 2;
+    const target = state === 'menu' ? H * 0.235 : H / 2;
     cy += (target - cy) * Math.min(1, dt * 6);
     spawnR = Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy)) + 45;
   }
@@ -1679,7 +1774,7 @@
     graceT = Math.max(0, graceT - rdt);
     shieldHitT = Math.max(0, shieldHitT - rdt);
     if (playing) { elapsed += rdt; score += rdt * 8; }
-    if (playing) { musicTick(); checkAch(); }
+    if (playing) { musicTick(); if (!devRun && Math.floor(elapsed + 1e-8) !== lastSecond) checkAch(); }
 
     const spx = px(), spy = py(), sa0 = player.a;
     const nose0 = shipNose();
@@ -1785,6 +1880,7 @@
           d.approached = true;
         } else if (d.approached) {
           d.near = true; nearCount++; score += 5;
+          trackGoal('close', nearCount);
           echoNearMiss();
           shake = Math.max(shake, REDUCE ? 0 : 4 * u);
           float(ppx, ppy - 22 * u, '+5', '#A8CBE6');
@@ -1894,8 +1990,9 @@
         if (Math.hypot(sx - ppx, sy - ppy) < pickR()) {
           // a Hull Patch or Echo Shield can top you up while this pickup is out
           shields = Math.min(shieldMax(), shields + 1); shieldsGot++;
+          trackGoal('full', Math.floor(100 * shields / shieldMax()));
           announce('SHIELDS ' + shields + '/' + shieldMax(),
-            shields > 1 ? 'BLOCKS THE NEXT ' + shields + ' HITS' : 'BLOCKS THE NEXT HIT', UI.shield, 'shield');
+            shields > 1 ? 'BLOCKS ' + shields + ' HITS' : 'BLOCKS 1 HIT', UI.shield, 'shield');
           syncHud();
           burst(sx, sy, 14, '#6FE3FF', 140 * u);
           sfx.shieldGet();
@@ -1918,7 +2015,7 @@
         const sx = cx + Math.cos(slowPickup.a) * R_ORBIT, sy = cy + Math.sin(slowPickup.a) * R_ORBIT;
         if (Math.hypot(sx - ppx, sy - ppy) < pickR()) {
           slowT = slowLen(); slowsGot++;
-          announce(has('chrono') ? 'SLOW-MO + CHRONO' : 'SLOW-MO', 'EVERYTHING SLOWS FOR ' + slowLen() + 'S', UI.temp);
+          announce(has('chrono') ? 'SLOW-MO + CHRONO' : 'SLOW-MO', 'HAZARDS · ' + slowLen() + 'S', UI.temp);
           burst(sx, sy, 16, '#B79CFF', 150 * u);
           sfx.slowIn();
           musicSlow(true);
@@ -1939,6 +2036,8 @@
         const gain = 10 * combo;
         score += gain; sparkCount++;
         combo = Math.min(9, combo + 1);
+        trackGoal('collector', sparkCount);
+        trackGoal('chain', combo);
         float(sx, sy - 20 * u, '+' + gain, '#FF9A3C');
         burst(sx, sy, 14, '#FFE2B0', 140 * u);
         sfx.spark();
@@ -2002,7 +2101,7 @@
           // nothing left that would help: a modest score bonus, not a dud
           score += PATCH_BONUS;
           float(ppx, ppy - 40 * u, '+' + PATCH_BONUS, UI.score);
-          reward = { t: 0, ps, it: ITEMS[0], desc: 'SHIELDS FULL \u00b7 +' + PATCH_BONUS + ' SCORE' };
+          reward = { t: 0, ps, bonus: true, it: {name: 'FULL LOADOUT', rarity: 0}, desc: 'SHIELDS FULL \u00b7 +' + PATCH_BONUS + ' SCORE' };
         }
         sfx.reward(reward.it.rarity);
       }
@@ -2095,19 +2194,47 @@
     flash *= Math.pow(0.0008, rdt);
 
     // hud
-    el.score.textContent = Math.floor(score).toLocaleString();
-    el.best.textContent = Math.max(best, Math.floor(score)).toLocaleString();
-    el.comboV.textContent = 'x' + combo;
+    const points = Math.floor(score);
+    if (el.score.value !== points) {
+      el.score.value = points;
+      el.score.textContent = points.toLocaleString();
+    }
+    if (state === 'play' || state === 'finale') syncWorld();
+    if (el.comboV.textContent !== '×' + combo) el.comboV.textContent = '×' + combo;
     el.combo.classList.toggle('on', playing && combo > 1);
     // always shown in play, so you can see how many you hold against the cap
     syncHud();
+  }
+  function syncWorld() {
+    const final = planetStage === LAST - 1;
+    const thresholds = STAGE_THRESH[difficulty];
+    const travel = elapsed + sparkCount * SPARK_PROGRESS - thresholds[planetStage];
+    const fraction = final ? (boss ? 1 - boss.timer / BOSS_DIFF[difficulty].time : (land ? 1 : 0))
+      : travel / (thresholds[planetStage + 1] - thresholds[planetStage]);
+    const pct = Math.max(0, Math.min(100, Math.floor(100 * fraction)));
+    const number = 'Planet ' + (planetStage + 1) + ' / ' + LAST;
+    const name = final && boss ? 'CANNON' : PLANET_STAGES[planetStage].label;
+    if (el.world.textContent !== number || el.worldName.textContent !== name) {
+      el.world.textContent = number;
+      el.worldName.textContent = name;
+      el.track.setAttribute('aria-label', final ? 'Planet cannon charge' : 'Progress to next planet');
+      el.track.classList.toggle('cannon', final);
+    }
+    if (el.fill.value !== pct) {
+      el.fill.value = pct;
+      el.fill.style.transform = 'scaleX(' + pct/100 + ')';
+      el.track.setAttribute('aria-valuenow', String(pct));
+    }
   }
   function syncHud() {
     el.shieldBadge.classList.toggle('on', state === 'play' || state === 'finale');
     el.shieldBadge.classList.toggle('empty', shields === 0 && shieldHitT <= 0);
     el.shieldBadge.classList.toggle('hit', shieldHitT > 0);
     const dots = '\u25CF'.repeat(shields) + '\u25CB'.repeat(Math.max(0, shieldMax() - shields));
-    if (el.shieldV.textContent !== dots) el.shieldV.textContent = dots;
+    if (el.shieldV.textContent !== dots) {
+      el.shieldV.textContent = dots;
+      el.shieldV.setAttribute('aria-label', 'Shields ' + shields + ' of ' + shieldMax());
+    }
   }
 
   /* ---------- draw ---------- */
@@ -2636,18 +2763,20 @@
     if (reward) {
       const rt = reward.t;
       const alpha = Math.min(1, rt / 0.2) * Math.min(1, (3.6 - rt) / 0.6);
-      const pop = 1 + 0.25 * Math.max(0, 1 - rt / 0.25);
+      const pop = REDUCE ? 1 : 1 + 0.25 * Math.max(0, 1 - rt / 0.25);
       const rar = RARITY[reward.it.rarity];
+      const heading = {4:'FIRST EVOLUTION',9:'HALFWAY THERE',14:'FINAL STRETCH',19:'FINAL EVOLUTION'}[planetStage];
+      const milestone = !!heading;
       const top = cy - R_ORBIT - 34 * u, bottom = cy + R_ORBIT + 46 * u;
       ctx.save();
       ctx.globalAlpha = Math.max(0, alpha);
       ctx.textAlign = 'center';
       ctx.font = '500 ' + Math.max(10, Math.round(11 * u)) + 'px "IBM Plex Mono", monospace';
-      ctx.fillStyle = '#7C8DAE';
-      ctx.fillText('NEW WORLD  ' + (planetStage + 1) + ' / ' + PLANET_STAGES.length, cx, top - 44 * u);
+      ctx.fillStyle = milestone ? '#FFE2B0' : '#A8CBE6';
+      ctx.fillText((heading || 'NEW WORLD') + '  ·  ' + (planetStage + 1) + '/' + LAST, cx, top - Math.max(28, 44*u));
       ctx.save();
       ctx.translate(cx, top); ctx.scale(pop, pop);
-      ctx.shadowColor = reward.ps.core; ctx.shadowBlur = 18 * u;
+      ctx.shadowColor = reward.ps.core; ctx.shadowBlur = (milestone ? 30 : 18) * u;
       ctx.fillStyle = reward.ps.core;
       ctx.font = '700 ' + Math.max(22, Math.round(40 * u)) + 'px Oxanium, "Trebuchet MS", sans-serif';
       ctx.fillText(reward.ps.label, 0, 0);
@@ -2656,11 +2785,11 @@
       ctx.globalAlpha = Math.max(0, alpha * Math.min(1, (rt - 0.35) / 0.25));
       ctx.font = '500 ' + Math.max(9, Math.round(10 * u)) + 'px "IBM Plex Mono", monospace';
       ctx.fillStyle = rar.color;
-      ctx.fillText(rar.label + ' UPGRADE', cx, bottom);
+      ctx.fillText(reward.bonus ? 'PLANET BONUS' : rar.label + ' UPGRADE', cx, bottom);
       ctx.shadowColor = rar.color; ctx.shadowBlur = reward.it.rarity === 2 ? 16 * u : 6 * u;
       // line spacing follows the real text sizes (which have minimums), so
       // the lines can't overlap on small phones
-      const nameSz = Math.max(16, Math.round(24 * u)), descSz = Math.max(10, Math.round(11 * u));
+      const nameSz = Math.max(16, Math.round(24 * u)), descSz = Math.max(12, Math.round(11 * u));
       ctx.font = '700 ' + nameSz + 'px Oxanium, "Trebuchet MS", sans-serif';
       ctx.fillText(reward.it.name, cx, bottom + nameSz + 6);
       ctx.shadowBlur = 0;
@@ -2675,7 +2804,7 @@
       const ct = callout.t;
       const alpha = Math.min(1, ct / 0.12) * Math.min(1, (CALLOUT_TIME - ct) / 0.4);
       const pop = REDUCE ? 1 : 1 + 0.15 * Math.max(0, 1 - ct / 0.2);
-      const nameSize = Math.max(16, Math.round(20 * u)), descSize = Math.max(10, Math.round(10.5 * u));
+      const nameSize = Math.max(16, Math.round(20 * u)), descSize = Math.max(12, Math.round(10.5 * u));
       const y = cy - 4 * u;
       ctx.save();
       ctx.globalAlpha = Math.max(0, alpha);
@@ -2694,11 +2823,11 @@
       ctx.translate(cx, y); ctx.scale(pop, pop);
       ctx.fillStyle = callout.color;
       ctx.font = '700 ' + nameSize + 'px Oxanium, "Trebuchet MS", sans-serif';
-      ctx.fillText(callout.name, 0, 0);
+      ctx.fillText(callout.name, 0, 0, (bw - 6) / pop);
       ctx.restore();
       ctx.fillStyle = '#C9D4E8';
       ctx.font = '500 ' + descSize + 'px "IBM Plex Mono", monospace';
-      ctx.fillText(callout.desc, cx, y + descSize + 6 * u);
+      ctx.fillText(callout.desc, cx, y + descSize + 6 * u, bw - 6);
       ctx.restore();
     }
 
@@ -2812,19 +2941,12 @@
       ctx.shadowBlur = 0; ctx.globalAlpha = 1;
       ctx.fillStyle = '#FFE9A8';
       ctx.font = small(12);
-      ctx.fillText('SURVIVE UNTIL THE PLANET CANNON CHARGES', cx, below + 24 * u);
+      ctx.fillText('SURVIVE UNTIL THE CANNON FIRES', cx, below + Math.max(18,24*u), W - 28);
     } else if (boss && boss.phase === 'fight') {
-      const bc = BOSS_DIFF[difficulty];
-      const left = Math.max(0, boss.timer), k = 1 - left / bc.time;
-      const bw = Math.max(160, 220 * u), bh = Math.max(6, 8 * u);
+      const left = Math.max(0, boss.timer);
       ctx.fillStyle = '#FFD24C';
       ctx.font = small(11);
       ctx.fillText('PLANET CANNON  ' + Math.ceil(left) + 'S', cx, below);
-      ctx.fillStyle = 'rgba(255,210,76,.18)';
-      ctx.fillRect(cx - bw / 2, below + 10 * u, bw, bh);
-      ctx.shadowColor = '#FFD24C'; ctx.shadowBlur = 10 * u;
-      ctx.fillStyle = '#FFD24C';
-      ctx.fillRect(cx - bw / 2, below + 10 * u, bw * k, bh);
     } else if (boss && boss.phase === 'laser') {
       ctx.globalAlpha = Math.min(1, boss.t / 0.3);
       ctx.fillStyle = '#FFD24C';
@@ -2891,6 +3013,7 @@
     }
     draw(now);
     el.stage.classList.toggle('playing', state === 'play' || state === 'finale');
+    el.stage.classList.toggle('paused', paused);
     el.pause.classList.toggle('hidden', state !== 'play');
     // a game-over screen with no run song (after a victory, whose finale
     // ends it): bring the menu song back. menuStart waits for silence first.
@@ -2912,7 +3035,7 @@
   let installPrompt = null;
   if (iOS && !standalone) {
     installBtn.classList.remove('hidden');
-    document.querySelector('#title .keys').classList.add('hidden');
+
   }
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
@@ -2937,7 +3060,7 @@
 
   resize();
   reset(true);
-  el.best.textContent = best.toLocaleString();
+
   el.titleBest.textContent = best.toLocaleString();
   requestAnimationFrame(frame);
 
@@ -2950,6 +3073,8 @@
       advance: clock.advance,
       resize,
       rockPosition: () => [(debris[0].x - cx) / u, (debris[0].y - cy) / u, debris[0].r / u, debris[0].vx / u],
+      goal: id => ({earned: !!achGot[id], progress: records[id] || 0}),
+      runAwards: () => earnedRun.map(a => a.name),
       snap: () => ({
         direction: player.dir, paused, nearCount,
         hint: document.getElementById('lossHint').textContent,

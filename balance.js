@@ -102,7 +102,7 @@ const OrbitBalance = (() => {
   // with the spark multiplier, which made early stages fly by every few
   // seconds for anyone chaining sparks. "Progress" is seconds alive plus a
   // small bonus per spark caught, so good play still speeds things up, but
-  // only by a bit. On NORMAL each stage costs ~24s of progress at first,
+  // only by a bit. On NORMAL each stage costs 15s of progress at first,
   // stretching to ~42s near the top, so the final form lands around the
   // 8-10 minute mark: a real achievement, but within reach. EASY stretches
   // the ladder a little; HARD and EXTREME shrink it, since their runs are
@@ -114,7 +114,10 @@ const OrbitBalance = (() => {
     const th = [0];
     let cum = 0;
     for (let i = 0; i < n; i++) {
-      cum += (24 + 18 * (i / (n - 1))) * pace;
+      // Bring the first evolution forward. From the fourth gap on, use
+      // the original cadence. Round cumulative time, not individual gaps.
+      const gap = i < 3 ? 15 + 4*i : 24 + 18 * (i / (n - 1));
+      cum += gap * (i === 0 ? Math.min(1, pace) : pace);
       th.push(Math.round(cum));
     }
     return th;
