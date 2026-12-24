@@ -331,9 +331,27 @@ for(const mode of modes) {
   g.hitNow();g.hitNow();assert(g.snap().shields===g.snap().shieldMax-1,'simultaneous damage');
   g.step(61);assert(g.snap().shieldOut || g.snap().shieldsGot===1,'shield timer did not resume');
 }
+for (const mode of modes) {
+  run(mode);
+  g.slowPickupOnShip(); g.step(300);
+  assert(g.snap().slowReady && !g.slowActive() && g.snap().timeScale===1,'spent slow on empty ring');
+  g.pause(true); g.rock(1.95,1); g.step(90);
+  assert(g.snap().slowReady && !g.slowActive(),'spent slow while paused');
+  g.pause(false); g.set({nextShield:8}); g.step(1);
+  assert(!g.snap().slowReady && g.snap().slowT===3,'missed approaching rock');
+  g.step(85);
+  assert(g.snap().state==='play' && g.snap().shieldsGot===1 && g.slowActive(),'slow did not open shield route');
+  run(mode); g.sparkAhead(1.35); g.rock(2.05,1); g.set({nextShield:0}); g.step(90);
+  assert(g.snap().state==='play' && g.snap().shieldsGot===1 && g.snap().shields===0 && g.snap().score>=100,'shield did not protect spark route');
+  run(mode); g.set({nextSpark:1.7}); g.shieldPickupOnShip(); g.step(85);
+  assert(g.snap().score===100 && g.snap().nextSpark>2,'early spark duplicated');
+  run(mode); g.slowPickupOnShip(); g.step(1); g.start();
+  assert(!g.snap().slowReady,'ready charge leaked across runs');
+}
+print('Saved hourglass, danger trigger, shield rescue and protected spark passed');
 for(const duration of [3,5]) {
   run();if(duration===5)g.grant('chrono');
-  g.slowPickupOnShip();g.step(1);
+  g.shot(220,260);g.slowPickupOnShip();g.step(1);
   const begin=g.snap();
   assert(begin.slowT===duration,'slow duration');
   g.step(60); const mid=g.snap();
