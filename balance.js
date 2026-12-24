@@ -36,7 +36,10 @@ const OrbitBalance = (() => {
   // average seconds between shield pickups -- more frequent on harder
   // tiers, since there's more to survive and more UFOs to eat a hit from
   const FIRST_SHIELD = { easy: 3.5, normal: 4, hard: 3.8, extreme: 3.2 };
-  const FIRST_SLOW = { easy: 8, normal: 9.5, hard: 8.5, extreme: 7.5 };
+  // Orbit's tuning convention: multiples of 12 for major targets, 3 for finer steps.
+  const FIRST_SLOW = 30; // seconds of play, independent of difficulty and upgrades
+  const SLOW_PROGRESS = 24; // percent of this planet's score target
+  const SCORE_STEP = 12;
   const SHIELD_DIFF = { easy: 20, normal: 17, hard: 16, extreme: 13 };
   // shields stack: each pickup adds a layer (up to shieldMax()) and each hit
   // peels exactly one off -- see shieldAbsorb.
@@ -96,10 +99,19 @@ const OrbitBalance = (() => {
   // One score ladder keeps every earned point across difficulty changes.
   // Targets grow faster than pickup value. Nine catches cap the bonus at 90%.
   const sparkValue = (stage, chain) => (10 + stage) * (10 + chain);
+  // Snap each cumulative goal once to avoid compounding rounding errors.
   const STAGE_THRESH = [0];
+  let rawGoal = 0;
   for (let i = 0; i < PLANET_STAGES.length - 1; i++) {
     const cost = 50 * Math.round(sparkValue(i, 0) * (8 + 1.25 * i) / 50);
-    STAGE_THRESH.push(STAGE_THRESH[i] + cost);
+    rawGoal += cost;
+    STAGE_THRESH.push(SCORE_STEP * Math.round(rawGoal / SCORE_STEP));
+  }
+  function canOfferSlow(seconds, stage, points) {
+    if (seconds + 1e-8 < FIRST_SLOW) return false;
+    const from = STAGE_THRESH[stage], to = STAGE_THRESH[stage + 1];
+    if (to === undefined) return stage === STAGE_THRESH.length - 1; // timed finale
+    return points < to && (points - from) * 100 >= SLOW_PROGRESS * (to - from);
   }
   function stageFor(points) {
     let stage = 0;
@@ -145,7 +157,7 @@ const OrbitBalance = (() => {
   const SNAG_SPACING = 1.2;   // radians: never snag this close to another, so you can't be boxed in
   return {
     DIFF, UFO_DIFF, UFO_SCALE, DEBRIS_HEAVY, lerp, SHIELD_DIFF,
-    FIRST_SHIELD, FIRST_SLOW, SHIELD_CAP, SLOW_DIFF, SLOW_TIME, SLOW_SCALE, SLOW_AFTER_PLANET, PLANET_CLEAR_TIME,
+    FIRST_SHIELD, FIRST_SLOW, canOfferSlow, SHIELD_CAP, SLOW_DIFF, SLOW_TIME, SLOW_SCALE, SLOW_AFTER_PLANET, PLANET_CLEAR_TIME,
     PLANET_GRACE, BOSS_DIFF, BOSS_DELAY, BOSS_ARRIVE, BEAM_BURN, ENRAGE,
     LASER_CHARGE, LASER_BOOM, LASER_END, LAND_TIME, LAND_HOLD, BOSS_BONUS,
     SHIELD_BONUS, PLANET_STAGES, sparkValue, STAGE_THRESH, stageFor,
