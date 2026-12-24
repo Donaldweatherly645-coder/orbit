@@ -12,7 +12,7 @@ function element(id) {
     const classes = new Set(['hidden']);
     elements.set(id, {
       clientWidth: 390, clientHeight: 844, style: {}, lastElementChild: {},
-      addEventListener: noop, appendChild: noop, setAttribute: noop,
+      addEventListener(name,fn) { if(id==='equipNew') this[name]=fn; }, appendChild: noop, setAttribute: noop,
       focus: noop, getContext: () => ({setTransform: noop}),
       classList: {
         add: c => classes.add(c), remove: c => classes.delete(c),
@@ -40,6 +40,27 @@ const game = window.__orbit;
 const modes = ['easy', 'normal', 'hard', 'extreme'];
 // Settle the camera before comparing relaunches at the same geometry.
 game.start(); game.quiet(); game.step(300);
+if (typeof RUN_ENDURANCE !== 'undefined' && RUN_ENDURANCE) {
+  for (const mode of modes) {
+    let wins=0, reachedBoss=0, timedOut=0;
+    for (let i=1;i<=50;i++) {
+      seed(i); game.setDifficulty(mode); game.start();
+      for (let n=0;n<12000;n++) {
+        const r=game.snap();
+        if (r.state==='finale') { game.step(900); break; }
+        if (r.state!=='play') break;
+        if (game.canCoast(0.32)===false) game.press();
+        game.step(9);
+      }
+      const end=game.snap();
+      if (end.planetStage===19) reachedBoss++;
+      if (end.won) wins++;
+      if (end.state==='play') timedOut++;
+    }
+    print(mode,'of 50 runs, planet 20',reachedBoss,'wins',wins,'timeouts',timedOut);
+  }
+}
+
 for (const mode of modes) {
   const times = [];
   for (let n = 1; n <= 60; n++) {
@@ -241,6 +262,89 @@ g=reload();
 assert(saved.getItem('orbit.best')==='12345' && JSON.parse(saved.getItem('orbit.scores')).mixed===456,'record migration');
 for(const [i,mode] of modes.entries()) { run(mode); assert(g.snap().best===100+i,'mode record lost'); }
 print('Warning times, boss clearance, milestone rewards and separate records passed');
+
+// Isolate a new player, then compare saved progression before and after each practice option.
+const keys=['scores','best','ach','progress','buffs','career'];
+for(const key of keys) saved.setItem('orbit.'+key,['scores','progress','ach','career'].includes(key)?'{}':'0');
+const progressSnapshot=()=>JSON.stringify(keys.map(k=>saved.getItem('orbit.'+k)));
+g=reload();
+run();
+for(let i=0;i<5;i++){g.sparkOnShip();g.step(1);}
+assert(g.snap().career===600 && g.snap().score===600,'spark total');
+g.hitNow(); g.step(10);
+assert(g.snap().best===600 && g.snap().career===600,'double credit on death');
+element('equipNew').click();
+assert(g.snap().trail===1,'equip first trail from results');
+g=reload(); run();
+assert(g.snap().trail===1,'lost selected trail');
+assert(g.snap().career===600 && g.snap().score===0 && g.snap().best===600,'retry lost points');
+g.sparkOnShip();g.step(1);g.pause(true);g.backToMenu();
+assert(g.snap().career===700 && g.snap().best===600,'quit changed best or lost career');
+const beforePractice=progressSnapshot();
+for(const config of [{god:false,lvl:false,level:1},{god:false,lvl:true,level:1},
+    {god:false,lvl:true,level:12},{god:true,lvl:false,level:1},{god:true,lvl:true,level:20}]) {
+  g.dev({on:true,...config});g.start();g.quiet();
+  assert(g.snap().devRun,'practice switch alone must disable records');
+  g.set({elapsed:190});g.step(1);
+  for(let i=0;i<26;i++){g.sparkOnShip();g.step(1);}
+  g.pause(true);g.setDifficulty('extreme');g.pause(false);
+  if(config.god) {
+    g.set({score:g.stageAt(19),bossDelay:0});g.step(60*8);
+    g.set({bossTimer:0.01});g.step(60*15);
+    assert(g.snap().won,'god mode victory');
+  } else {
+    for(let j=0;j<10 && g.snap().state==='play';j++){g.hitNow();g.step(60);}
+    assert(g.snap().state==='over','practice crash');
+  }
+  assert(!g.snap().ach && !g.goal('collector').earned && !g.runAwards().length &&
+    progressSnapshot()===beforePractice && g.snap().career===700,'practice changed player records');
+}
+g=reload();run();
+g.set({score:799,shields:2});g.sparkOnShip();g.step(1);
+assert(g.snap().score===1149 && g.snap().career===1050,'full shield bonus');
+assert(g.goal('start').earned,'practice blocked a real award');
+run();g.step(100);g.rock(0.5,1);g.step(10);g.press();g.step(45);
+assert(g.snap().career===1055 && g.snap().score===5,'near miss credit');
+run();g.set({score:g.stageAt(19),bossDelay:0});
+for(let i=0;i<600 && g.snap().boss!=='fight';i++){g.quiet();g.step(1);}
+g.quiet();g.set({shields:2,bossTimer:0.01});const preWin=g.snap();
+g.step(60*15);
+assert(g.snap().won && g.snap().score-preWin.score===3500 && g.snap().career-preWin.career===3500,'victory accounting');
+print('Lifetime totals, scored retry, five Practice configurations and bonus accounting passed');
+
+for(const mode of modes) {
+  run(mode); g.set({nextShield:OrbitBalance.FIRST_SHIELD[mode],nextSlow:OrbitBalance.FIRST_SLOW[mode]});
+  const shieldTick=Math.round(60*OrbitBalance.FIRST_SHIELD[mode]),slowTick=Math.round(60*OrbitBalance.FIRST_SLOW[mode]);
+  g.step(shieldTick-1);assert(!g.snap().shieldOut && !g.snap().shieldsGot,'early shield');g.step(1);
+  assert(g.snap().shieldOut || g.snap().shieldsGot===1,'missing shield');
+  g.step(slowTick-shieldTick-1);assert(!g.snap().slowOut && !g.snap().slowsGot,'early slow');g.step(1);
+  assert(g.snap().slowOut || g.snap().slowsGot===1,'missing slow');
+  const s=g.snap();
+  assert(s.nextSlow>=0.85*OrbitBalance.SLOW_DIFF[mode] && s.nextSlow<=1.15*OrbitBalance.SLOW_DIFF[mode],'slow interval');
+  run(mode);g.set({nextShield:0,nextSlow:0});g.step(1);
+  const cooldown=g.snap().nextShield;
+  assert(cooldown>=0.85*OrbitBalance.SHIELD_DIFF[mode] && cooldown<=1.15*OrbitBalance.SHIELD_DIFF[mode],'shield interval');
+  g.step(149);assert(!g.snap().slowOut && !g.snap().slowsGot,'pickup clustering');
+  g.step(2);assert(g.snap().slowOut || g.snap().slowsGot===1,'pickup timer stalled');
+  run(mode);g.set({shields:g.snap().shieldMax,nextShield:1});g.step(120);
+  assert(!g.snap().shieldOut && g.snap().nextShield===1,'full shield timer');
+  g.hitNow();g.hitNow();assert(g.snap().shields===g.snap().shieldMax-1,'simultaneous damage');
+  g.step(61);assert(g.snap().shieldOut || g.snap().shieldsGot===1,'shield timer did not resume');
+}
+for(const duration of [3,5]) {
+  run();if(duration===5)g.grant('chrono');
+  g.slowPickupOnShip();g.step(1);
+  const begin=g.snap();
+  assert(begin.slowT===duration,'slow duration');
+  g.step(60); const mid=g.snap();
+  assert(mid.timeScale<0.44 && mid.timeScale>=0.4 && Math.abs(mid.angle-begin.angle-OrbitBalance.SPEED)<1e-6,'time scaling');
+  g.pause(true);g.step(300);assert(g.snap().slowT===mid.slowT,'pause drained slow');g.pause(false);
+  g.step((duration-1)*60-1);assert(g.slowActive(),'early expiry');
+  g.step(1);assert(!g.slowActive(),'late expiry');g.step(60);assert(g.snap().timeScale>0.99,'speed recovery');
+}
+run();g.grant('last');g.grant('chrono');g.set({slowT:0.1});g.hitNow();
+assert(g.snap().slowT===5,'Last Stand did not refresh slow motion');
+print('Pickup cadence, shield capacity, slow motion, pause, Chrono and Last Stand passed');
 
 // Silent routing checks. Only URL labels enter this fake context.
 const starts = [];

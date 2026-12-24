@@ -173,3 +173,11 @@ summary{cursor:pointer;color:var(--cyan);padding:12px 0;font-size:15px}
   #shieldBadge{font-size:13px}
   #worldName{font-size:12px}
 }
+.career{margin:7px auto;color:#aadfdc;font:500 13px/1.4 var(--mono);text-wrap:balance}
+#trails{display:grid;gap:6px;margin-top:12px}
+#trails button{display:flex;align-items:center;gap:10px;padding:9px 12px;font:500 15px var(--display)}
+#trails button[aria-pressed=true]{border-color:var(--cyan);background:#112e41}
+#trails i{width:36px;height:4px;border-radius:4px}
+#trails span{margin-left:auto;font:500 12px var(--mono);color:var(--cyan)}
+#trails button:disabled{color:#b2c5d8;opacity:.85}
+[data-ranked]{margin-top:6px}

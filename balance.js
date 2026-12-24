@@ -3,7 +3,7 @@ const OrbitBalance = (() => {
   /* ---------- difficulty ---------- */
   const DIFF = {
     easy:   { label: 'EASY',   speedBase: 92,  speedRamp: 1.6, speedCap: 240, cadenceBase: 1.45, cadenceFloor: 0.42, cadenceRamp: 0.008, dualAt: 65, dualChance: 0.18, initialDelay: 1.8 },
-    normal: { label: 'NORMAL', speedBase: 108, speedRamp: 2.3, speedCap: 300, cadenceBase: 1.25, cadenceFloor: 0.34, cadenceRamp: 0.011, dualAt: 48, dualChance: 0.28, initialDelay: 1.5 },
+    normal: { label: 'NORMAL', speedBase: 108, speedRamp: 2.3, speedCap: 270, cadenceBase: 1.25, cadenceFloor: 0.39, cadenceRamp: 0.011, dualAt: 48, dualChance: 0.28, initialDelay: 1.5 },
     hard:   { label: 'HARD',   speedBase: 122, speedRamp: 2.7, speedCap: 330, cadenceBase: 0.82, cadenceFloor: 0.26, cadenceRamp: 0.018, dualAt: 14, dualChance: 0.5, initialDelay: 0.9 },
     extreme:{ label: 'EXTREME',speedBase: 138, speedRamp: 3.2, speedCap: 380, cadenceBase: 0.55, cadenceFloor: 0.19, cadenceRamp: 0.024, dualAt: 5,  dualChance: 0.62, initialDelay: 0.6 },
   };
@@ -35,16 +35,18 @@ const OrbitBalance = (() => {
   const lerp = (a, b, k) => a + (b - a) * k;
   // average seconds between shield pickups -- more frequent on harder
   // tiers, since there's more to survive and more UFOs to eat a hit from
-  const SHIELD_DIFF = { easy: 26, normal: 22, hard: 17, extreme: 13 };
+  const FIRST_SHIELD = { easy: 3.5, normal: 4, hard: 3.8, extreme: 3.2 };
+  const FIRST_SLOW = { easy: 8, normal: 9.5, hard: 8.5, extreme: 7.5 };
+  const SHIELD_DIFF = { easy: 20, normal: 17, hard: 16, extreme: 13 };
   // shields stack: each pickup adds a layer (up to shieldMax()) and each hit
   // peels exactly one off -- see shieldAbsorb.
   // most shield layers you can hold, by difficulty
   const SHIELD_CAP = { easy: 2, normal: 2, hard: 3, extreme: 4 };
   // slow motion: an hourglass pickup that slows every hazard (not the ship)
   // for SLOW_TIME seconds, then eases time back to full speed
-  const SLOW_DIFF = { easy: 32, normal: 28, hard: 24, extreme: 20 };
+  const SLOW_DIFF = { easy: 27, normal: 25, hard: 22, extreme: 20 };
   const SLOW_TIME = 3, SLOW_SCALE = 0.4;
-  const SLOW_AFTER_PLANET = 8;
+  const SLOW_AFTER_PLANET = 4;
   const PLANET_CLEAR_TIME = 1.0;   // s: a new planet clears hazards this close (in travel time) to the orbit
   const PLANET_GRACE = 0.6;        // s: hits ignored right after a new planet   // seconds: no hourglass spawns this soon after a new planet
 
@@ -136,14 +138,14 @@ const OrbitBalance = (() => {
   // EXTREME's creep instead of sitting still.
   const SNAG = {
     easy:    { every: 4.5, life: 4.5, calm: 0,  creep: 0 },
-    normal:  { every: 3.0, life: 4.5, calm: 0,  creep: 0 },
+    normal:  { every: 3.5, life: 4.5, calm: 0,  creep: 0 },
     hard:    { every: 3.6, life: 3.0, calm: 20, creep: 0 },
     extreme: { every: 4.2, life: 3.0, calm: 34, creep: 0.32 },
   };
   const SNAG_SPACING = 1.2;   // radians: never snag this close to another, so you can't be boxed in
   return {
     DIFF, UFO_DIFF, UFO_SCALE, DEBRIS_HEAVY, lerp, SHIELD_DIFF,
-    SHIELD_CAP, SLOW_DIFF, SLOW_TIME, SLOW_SCALE, SLOW_AFTER_PLANET, PLANET_CLEAR_TIME,
+    FIRST_SHIELD, FIRST_SLOW, SHIELD_CAP, SLOW_DIFF, SLOW_TIME, SLOW_SCALE, SLOW_AFTER_PLANET, PLANET_CLEAR_TIME,
     PLANET_GRACE, BOSS_DIFF, BOSS_DELAY, BOSS_ARRIVE, BEAM_BURN, ENRAGE,
     LASER_CHARGE, LASER_BOOM, LASER_END, LAND_TIME, LAND_HOLD, BOSS_BONUS,
     SHIELD_BONUS, PLANET_STAGES, sparkValue, STAGE_THRESH, stageFor,

@@ -92,7 +92,7 @@ final class GameHost: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
         guard message.frameInfo.isMainFrame, message.frameInfo.request.url?.scheme == "orbit" else { return }
         if let change = message.body as? [String: String],
            let key = change["key"], let value = change["value"],
-           ["orbit.scores", "orbit.options", "orbit.best", "orbit.ach", "orbit.progress", "orbit.dev", "orbit.difficulty", "orbit.buffs", "orbit.haptics"].contains(key),
+           ["orbit.career", "orbit.scores", "orbit.options", "orbit.best", "orbit.ach", "orbit.progress", "orbit.dev", "orbit.difficulty", "orbit.buffs", "orbit.haptics"].contains(key),
            value.utf8.count <= 4096 {
             records[key] = value
             do {

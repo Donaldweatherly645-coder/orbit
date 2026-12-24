@@ -65,7 +65,7 @@ Running `tests/regression.html` from the live site on the phone covers a lot of 
 
 ## Gameplay audit
 
-`check.py` runs `audit.js` when JavaScriptCore is available. It loads the game with minimal DOM substitutes, disables rendering and audio, and uses the test-only save store. The 390 × 844 simulation measures 60 hands-off relaunches per difficulty with seeds 1 through 60. Each stops on death or after 60 seconds. With score gates, medians were 14.76s (Easy), 12.20s (Normal), 8.58s (Hard) and 6.98s (Extreme). These are coasting measurements, not targets for players.
+`check.py` runs `audit.js` when JavaScriptCore is available. It loads the game with minimal DOM substitutes, disables rendering and audio, and uses the test-only save store. The 390 × 844 simulation measures 60 hands-off relaunches per difficulty with seeds 1 through 60. Each stops on death or after 60 seconds. With score gates, medians were 15.88s (Easy), 12.56s (Normal), 10.65s (Hard) and 8.64s (Extreme). These are coasting measurements, not targets for players.
 
 A second pass uses seed 233 and God Mode on each difficulty. It checks that all 20 planets appear, the Mothership reaches combat, and victory ends without a stale crash hint. It does not establish that a human can dodge every combination.
 
@@ -78,3 +78,12 @@ The score checks cover passive time, escalating costs and rewards, overflow, mis
 
 
 The active pilot runs 20 seeded trials per mode, capped at 90 seconds. Every 150 ms it checks a 320 ms forecast and reverses if its current path is blocked. The forecast uses internal game geometry. These trials are useful for comparing builds, but cannot predict success rates for human players. The boss checks cover three phases, actual beams and shots, and hull clearance at 390 × 844, 844 × 390, 720 × 320 and 375 × 667.
+
+
+The audit also checks lifetime credit across restarts, equipping a new trail, five practice configurations, shield recovery, slow motion and pause timing. For an optional longer balance comparison, run the following from the repository root on macOS.
+
+```bash
+/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc balance.js runtime.js lighting.js effects.js -e 'var RUN_ENDURANCE=true' tests/audit.js
+```
+
+The same automated pilot tries seeds 1–50 per difficulty with a 30-minute limit per flight. Compare Planet 20 arrivals and victories between builds. A pilot that knows exact collision geometry cannot measure human reaction time, readability or desire to retry.

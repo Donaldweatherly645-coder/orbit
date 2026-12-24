@@ -28,7 +28,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oxanium:wght@300;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="styles.css?v=4">
+<link rel="stylesheet" href="styles.css?v=5">
 </head>
 <body>
 <div id="stage">
@@ -36,8 +36,8 @@
 
   <div id="achToast" role="status"><div class="k">★</div><div class="n" id="achToastName"></div></div>
   <div id="hud">
-    <div class="read" id="score"><span class="k">SCORE</span><span class="v">0</span></div>
-    <div class="read hidden" id="devTag"><span class="k">DEV</span><span class="v">GOD</span></div>
+    <div class="read" id="score"><span class="k" id="scoreLabel">RUN</span><span class="v">0</span></div>
+    <div class="read hidden" id="devTag"><span class="k">SIM</span><span class="v">GOD</span></div>
     <div id="world"><span id="worldNumber"></span><strong id="worldName">Dormant</strong></div>
     <div id="track" role="progressbar" aria-label="Progress to next planet" aria-valuemin="0" aria-valuemax="100"><i id="trackFill"></i></div>
     <div class="read" id="shieldBadge"><span class="k">SHIELD</span><span class="v">●</span></div>
@@ -54,6 +54,7 @@
       <p class="eyebrow">One button · 20 worlds</p>
       <h1>ORBIT</h1>
       <p class="bestLine">Best <span id="titleBest">0</span></p>
+      <p id="careerHome" class="career"></p>
       <p class="blurb"><b>Tap to reverse.</b> Dodge rocks and UFO fire.<br>Collect sparks to hit the next score target.</p>
       <p class="diffLabel">Difficulty</p>
       <div class="diffs" role="group" aria-label="Difficulty" data-diffs>
@@ -63,7 +64,8 @@
         <button class="diff" type="button" data-diff="extreme">EXTREME</button>
       </div>
       <button class="prompt playBtn" id="launch" type="button">PLAY</button>
-      <p id="practice" class="practice hidden">Practice · Records off</p>
+      <p id="practice" class="practice hidden">Practice · Nothing saved</p>
+      <button type="button" class="menuBtn hidden" data-ranked>Turn off Practice</button>
       <div class="actions">
         <button class="achBtn" type="button" data-ach-open>Achievements <span data-ach-count>0/16</span></button>
         <button class="menuBtn" type="button" data-settings>Settings</button>
@@ -81,13 +83,17 @@
         <button type="button" data-opt="contrast">High contrast</button>
         <button type="button" data-opt="calm">Less motion</button>
       </div>
+      <h3>Engine trails</h3>
+      <p id="trailTotal"></p>
+      <p>Every point outside Practice counts toward new colors. Pick a trail below. All fly the same.</p>
+      <div id="trails"></div>
       <h3>Personal bests</h3><div id="records"></div>
       <h3>How to play</h3>
       <p>Tap, click or press Space to reverse. Watch the arcs fill as rocks approach. A dashed sector warns of a beam. Turn back before a trapped rock blocks your path.</p>
       <p>Each shield absorbs one hit. Sparks gain value on each planet. Each catch adds 10% to the next spark, up to +90%. Miss one and only the bonus resets. Graze a rock safely for 5 points.</p>
       <p>Dodge shots when a saucer lights up. Reach planet 20 and survive until the planet cannon fires.</p>
       <details><summary>Practice</summary>
-      <p>Invincibility and starting beyond planet 1 disable records and achievements.</p>
+      <p>All Practice flights are unranked. Their points only advance the current flight. Turn Practice off to earn points and achievements again.</p>
           <div id="devBox">
             <button class="devToggle" type="button" id="devToggle" aria-pressed="false">PRACTICE OFF</button>
             <div id="devTools" class="hidden">
@@ -112,7 +118,7 @@
     <div class="panel hidden popup" id="achPanel" role="dialog" aria-label="Achievements">
       <button class="closeX" type="button" id="achClose" aria-label="Close achievements">&#10005;</button>
       <h2>Achievements</h2>
-      <p class="goalIntro">Each goal takes one run. Any difficulty counts unless a mode is named.</p>
+      <p class="goalIntro">Earn goals in one flight outside Practice. Stay on the named difficulty for mode-specific goals.</p>
       <p class="bestLine">UNLOCKED <span data-ach-count>0/16</span></p>
       <div class="achBar" aria-hidden="true"><i id="achBarFill"></i></div>
       <div id="achList"></div>
@@ -157,6 +163,8 @@
       <p class="final" id="finalScore">0</p>
       <p class="winLine hidden" id="winLine">MOTHERSHIP DESTROYED &middot; SHIP LANDED</p>
       <p class="overSum" id="overSum"></p>
+      <p id="careerRun" class="career"></p>
+      <button type="button" id="equipNew" class="menuBtn hidden"></button>
       <p id="gap"></p>
       <p id="lossHint" class="lossHint" role="status"></p>
       <p class="diffLabel">DIFFICULTY</p>
@@ -167,7 +175,8 @@
         <button class="diff" type="button" data-diff="extreme">EXTREME</button>
       </div>
       <button class="prompt playBtn" type="button" id="againPrompt">PLAY AGAIN</button>
-      <p id="practiceResult" class="practice hidden">Practice · Records off</p>
+      <p id="practiceResult" class="practice hidden">Practice · Nothing saved</p>
+      <button type="button" class="menuBtn hidden" data-ranked>Turn off Practice</button>
       <button class="menuBtn" type="button" id="menuBtn">BACK TO MAIN MENU</button>
       <div id="earnedRun"></div>
       <div class="more" id="overMore">
@@ -189,7 +198,7 @@
   </div>
 </div>
 
-<script src="balance.js?v=4"></script>
+<script src="balance.js?v=5"></script>
 <script src="effects.js?v=4"></script>
 <script src="lighting.js"></script>
 <script src="runtime.js"></script>
@@ -198,7 +207,7 @@
   'use strict';
   const {
     DIFF, UFO_DIFF, UFO_SCALE, DEBRIS_HEAVY, lerp, SHIELD_DIFF,
-    SHIELD_CAP, SLOW_DIFF, SLOW_TIME, SLOW_SCALE, SLOW_AFTER_PLANET, PLANET_CLEAR_TIME,
+    FIRST_SHIELD, FIRST_SLOW, SHIELD_CAP, SLOW_DIFF, SLOW_TIME, SLOW_SCALE, SLOW_AFTER_PLANET, PLANET_CLEAR_TIME,
     PLANET_GRACE, BOSS_DIFF, BOSS_DELAY, BOSS_ARRIVE, BEAM_BURN, ENRAGE,
     LASER_CHARGE, LASER_BOOM, LASER_END, LAND_TIME, LAND_HOLD, BOSS_BONUS,
     SHIELD_BONUS, PLANET_STAGES, sparkValue, STAGE_THRESH, stageFor,
@@ -858,6 +867,59 @@
   /* ---------- state ---------- */
   let mixed = false, activeMode = difficulty;
   let state = 'menu';        // menu | play | finale | over
+  // Permanent cosmetics never affect a flight's physics or score thresholds.
+  const trails = [
+    ['Solar',0,'255,154,60'], ['Glacier',500,'93,221,255'],
+    ['Aurora',2500,'94,251,187'], ['Orchid',10000,'193,139,255'],
+    ['Rose',40000,'255,125,177'], ['Starlight',100000,'255,243,171']
+  ];
+  const career = loadRecord('orbit.career');
+  if (!Number.isSafeInteger(career.points) || career.points<0) career.points=0;
+  if (!Number.isInteger(career.trail) || !trails[career.trail] || trails[career.trail][1]>career.points) career.trail=0;
+  let careerStart=career.points, storageError=false;
+  function saveCareer() {
+    try { saves.setItem('orbit.career',JSON.stringify(career)); storageError=false; }
+    catch (_) { storageError=true; }
+  }
+  function addPoints(amount) {
+    score += amount;
+    if (devRun) return;
+    career.points += amount;
+    saveCareer();
+  }
+  function careerNote() {
+    const next=trails.find(t=>t[1]>career.points);
+    if (storageError) return 'Progress available this session only';
+    return career.points.toLocaleString()+' lifetime pts'+(next?' · '+(next[1]-career.points).toLocaleString()+' to '+next[0]+' trail':' · All trails unlocked');
+  }
+  const trailList=document.getElementById('trails');
+  function showCareer() {
+    document.getElementById('careerHome').textContent=careerNote();
+    document.getElementById('trailTotal').textContent=career.points.toLocaleString()+' lifetime points';
+    trailList.innerHTML=trails.map(([name,cost,rgb],i)=>{
+      const locked=career.points<cost;
+      const label=locked?cost.toLocaleString()+' pts':career.trail===i?'Equipped':'Select';
+      return '<button type="button" data-trail="'+i+'" aria-pressed="'+(career.trail===i)+'" '+(locked?'disabled':'')+
+        '><i style="background:linear-gradient(90deg,transparent,rgb('+rgb+'))"></i>'+name+'<span>'+label+'</span></button>';
+    }).join('');
+  }
+  const equipNew=document.getElementById('equipNew');
+  function equipTrail(i) {
+    if (!trails[i] || trails[i][1]>career.points) return;
+    career.trail=i;
+    saveCareer();
+    showCareer();
+    equipNew.classList.add('hidden');
+  }
+  equipNew.addEventListener('click',()=>equipTrail(Number(equipNew.value)));
+  trailList.addEventListener('click',e=>{
+    const button=e.target.closest('button[data-trail]');
+    if (!button || button.disabled) return;
+    const i=Number(button.dataset.trail);
+    if (!trails[i] || career.points<trails[i][1]) return;
+    equipTrail(i);
+    trailList.querySelector('[data-trail="'+i+'"]').focus({preventScroll:true});
+  });
   const scores = {};
   let legacyBest = 0;
   try {
@@ -867,6 +929,7 @@
   const recordMode = () => mixed ? 'mixed' : activeMode;
   const bestFor = mode => Math.max(0, Number(scores[mode]) || 0);
   function refreshBests() {
+    showCareer();
     el.titleBest.textContent = DIFF[difficulty].label + ' · ' + bestFor(difficulty).toLocaleString();
     const rows = [...Object.keys(DIFF), 'mixed'].map(mode =>
       '<p>' + (DIFF[mode]?.label || 'MIXED') + '<b>' + bestFor(mode).toLocaleString() + '</b></p>');
@@ -899,6 +962,7 @@
   }
   let shake = 0, flash = 0, readyAt = 0, deathAt = -99;
   let shieldPickup = null, shields = 0, graceT = 0, shieldHitT = 0;
+  let pickupGap = 0, slowDuration = SLOW_TIME;
   let slowPickup = null, nextSlow = 0, slowT = 0, timeScale = 1, slowVis = 0;
   let shieldsGot = 0, slowsGot = 0;   // pickups grabbed this run, for game over
   let planetStage = 0;
@@ -988,6 +1052,13 @@
     if (it.id === 'nova') novaT = NOVA_EVERY;
   }
   const slowLen = () => has('chrono') ? 5 : SLOW_TIME;
+  const pickupInterval = seconds => seconds * (0.85 + Math.random() * 0.30);
+  function triggerSlow() {
+    const starting = slowT <= 0;
+    slowDuration = slowLen();
+    slowT = slowDuration;
+    if (starting) { sfx.slowIn(); musicSlow(true); }
+  }
   // Echo Shield: a near miss lights a dot; ten restore a shield. With no
   // room, one charge banks (paid out the moment there is room). Only one:
   // while a charge is banked the dots stop one short of full.
@@ -1030,15 +1101,16 @@
     score = 0; combo = 0; elapsed = 0; sparkCount = 0; nearCount = 0;
     nextDebris = menu ? 1.2 : DIFF[difficulty].initialDelay; nextSpark = 2.2;
     nextUFO = UFO_DIFF[difficulty].spawnEvery[0] * 0.6; ufoGapT = 0;
-    nextShield = difficulty === 'easy' ? 3.5 : difficulty === 'normal' ? 5 : 5 + Math.random() * 5;
+    nextShield = FIRST_SHIELD[difficulty];
     shieldPickup = null; shields = 0; graceT = 0; shieldHitT = 0;
-    snagT = difficulty === 'easy' ? 10 : SNAG[difficulty].every * 0.6;   // first snag a few seconds in
+    snagT = difficulty === 'easy' ? 12 : SNAG[difficulty].every * 0.6;   // first snag a few seconds in
     slowPickup = null; slowT = 0; timeScale = 1; slowVis = 0;
     shieldsGot = 0; slowsGot = 0;
     owned = {}; novas = []; reward = null; hitStopT = 0;
     moon = null; echoCount = 0; echoBank = 0; novaT = 0; lastStandUsed = false;
     callout = null; calloutQ.length = 0;
-    nextSlow = SLOW_DIFF[difficulty] * (0.6 + Math.random() * 0.4);
+    nextSlow = FIRST_SLOW[difficulty];
+    pickupGap = 0; slowDuration = SLOW_TIME;
     planetStage = 0;
     boss = null; bossDelay = BOSS_DELAY; land = null; won = false; shipRad = 0;
     shake = 0; flash = 0;
@@ -1079,14 +1151,20 @@
     devEl.devTools.classList.toggle('hidden', !dev.on);
     devEl.lvlPick.classList.toggle('off', !dev.lvl);
     devEl.lvlDown.disabled = devEl.lvlUp.disabled = !dev.lvl;
-    for (const id of ['practice', 'practiceResult'])
-      document.getElementById(id).classList.toggle('hidden', !devGod() && devLevel() === 1);
+    for (const id of ['practice','practiceResult']) document.getElementById(id).classList.toggle('hidden', !dev.on);
+    document.querySelectorAll('[data-ranked]').forEach(b=>b.classList.toggle('hidden', !dev.on));
+    document.getElementById('launch').textContent = dev.on ? 'PRACTICE' : 'PLAY';
+    document.getElementById('againPrompt').textContent = dev.on ? 'PRACTICE AGAIN' : 'PLAY AGAIN';
     const ps = PLANET_STAGES[dev.level - 1];
     devEl.lvlNum.textContent = dev.level;
     devEl.lvlName.textContent = ps.label + (dev.level === LAST ? ' + BOSS' : '');
     devEl.lvlSwatch.style.background = 'radial-gradient(circle at 35% 30%, ' + ps.core + ', ' + ps.mid + ' 60%, ' + ps.edge + ')';
     devEl.lvlSwatch.style.boxShadow = '0 0 ' + Math.round(ps.glow / 3) + 'px ' + ps.core;
   }
+  document.querySelectorAll('[data-ranked]').forEach(b=>b.addEventListener('click',()=>{
+    dev.on=false;
+    renderDev();
+  }));
   devEl.devToggle.addEventListener('click', () => { dev.on = !dev.on; renderDev(); });
   devEl.devGod.addEventListener('click', () => { dev.god = !dev.god; renderDev(); });
   devEl.devLvl.addEventListener('click', () => { dev.lvl = !dev.lvl; renderDev(); });
@@ -1102,7 +1180,11 @@
     const lv = devLevel();
     levelJump = lv > 1;
     activeMode = difficulty; mixed = false;
-    devRun = devGod() || levelJump;
+    devRun = !!dev.on;
+    careerStart = career.points;
+    document.getElementById('scoreLabel').textContent = devRun ? 'PRACTICE' : 'RUN';
+    el.score.value = -1;
+    el.score.textContent = '0';
     if (lv > 1) {
       // jump the score to that planet's threshold and hand over the upgrades
       // the skipped planets would have paid out; the next frame does the
@@ -1150,7 +1232,8 @@
         const desc = it.id === 'last' && lastStandUsed ? 'Used this run' : it.desc;
         return '<p><b>' + it.name + '</b>' + desc + '</p>';
       });
-      document.getElementById('equipment').innerHTML = '<p>Personal best · ' + bestFor(recordMode()).toLocaleString() + '</p>' +
+      document.getElementById('equipment').innerHTML = (devRun ? '<p>Practice · Nothing saved</p>' :
+        '<p>Best · ' + bestFor(recordMode()).toLocaleString() + '</p><p>'+careerNote()+'</p>') +
         (details.length ? '<h3>Run upgrades</h3>' + details.join('') : '');
       el.pausePanel.classList.remove('hidden');
       el.pausePanel.scrollTop = 0;
@@ -1190,6 +1273,7 @@
       if (actx && !document.hidden) actx.resume().catch(() => {});
     }
     reset(true);
+    refreshBests();
     el.over.classList.add('hidden');
     el.title.classList.remove('hidden');
     el.title.scrollTop = 0;
@@ -1390,21 +1474,31 @@
       try { saves.setItem('orbit.scores', JSON.stringify(scores)); } catch (_) {}
     }
     document.getElementById('againPrompt').disabled = true;
-    el.finalScore.textContent = s.toLocaleString();
+    const earned=trails.filter(t=>t[1]>careerStart && t[1]<=career.points);
+    const recap=document.getElementById('careerRun');
+    recap.textContent=devRun ? 'Practice only · No points or records saved' :
+      earned.length && !storageError ? career.points.toLocaleString()+' lifetime pts · '+earned.map(t=>t[0]).join(' + ')+' unlocked in Settings' : careerNote();
+    equipNew.classList.toggle('hidden', devRun || !earned.length || storageError);
+    if (!devRun && earned.length) {
+      const newest=earned[earned.length-1];
+      equipNew.value=String(trails.indexOf(newest));
+      equipNew.textContent='Equip '+newest[0]+' trail';
+    }
+    el.finalScore.textContent = devRun ? 'P' + (planetStage+1) : s.toLocaleString();
     el.stTime.textContent = elapsed.toFixed(1) + 's';
     el.stSparks.textContent = sparkCount;
     el.stNear.textContent = nearCount;
-    el.stBest.textContent = bestFor(mode).toLocaleString();
+    el.stBest.textContent = devRun ? 'Unranked' : bestFor(mode).toLocaleString();
     document.getElementById('runDetails').open = false;
     document.getElementById('overSum').textContent =
-      mode.toUpperCase() + ' · Planet ' + (planetStage + 1) + ' · ' +
+      mode.toUpperCase() + (devRun ? ' · ' : ' · Planet ' + (planetStage + 1) + ' · ') +
       PLANET_STAGES[planetStage].label + (record ? ' · NEW BEST' : '');
     const next = STAGE_THRESH[planetStage + 1];
     document.getElementById('gap').textContent = next ?
       Math.max(0,next-s).toLocaleString() + ' pts to Planet ' + (planetStage + 2) :
       boss?.phase === 'fight' ? Math.ceil(boss.timer) + 's from firing the cannon' : '';
     el.over.classList.toggle('win', won);
-    el.overEyebrow.textContent = (won ? 'MISSION COMPLETE' : 'ORBIT LOST') + (devRun ? ' · PRACTICE' : '');
+    el.overEyebrow.textContent = (won ? 'MISSION COMPLETE' : 'FLIGHT REPORT') + (devRun ? ' · PRACTICE' : '');
     document.getElementById('earnedRun').innerHTML = earnedRun.length ?
       '<h3>Earned this run</h3>' + earnedRun.map(a => '<p>★ ' + a.name + '</p>').join('') : '';
     el.winLine.classList.toggle('hidden', !won);
@@ -1636,7 +1730,7 @@
     burst(x0, y0, REDUCE ? 10 : 34, UI.upgrade, r * 1.6);
   }
   function takeHit(x, y, cause) {
-    if (graceT > 0 || devGod()) return 'grace';
+    if (graceT > 0 || (devRun && devGod())) return 'grace';
     tookHit = true;
     if (shields > 0) { shieldAbsorb(x, y); return 'absorbed'; }
     if (has('last') && !lastStandUsed) {
@@ -1651,17 +1745,18 @@
       pendingClear = true;
       announce('LAST STAND', 'HIT SURVIVED', UI.upgrade);
       sfx.nova();
-      if (slowT <= 0) { slowT = slowLen(); sfx.slowIn(); musicSlow(true); }
+      triggerSlow();
       return 'absorbed';
     }
     die(cause);
     return 'dead';
   }
-  // A shield absorbs exactly one hit and is gone. No safe window follows:
-  // the hazard that broke it is destroyed by the caller, so it can't land
-  // twice, and anything else that touches you next gets through as normal.
+  // Remove the colliding hazard and briefly debounce simultaneous hits.
   function shieldAbsorb(x, y) {
     shields--;
+    // Never spend two layers on one overlapping wave in a single frame.
+    graceT = Math.max(graceT,0.10);
+    if (shields===0) nextShield=Math.min(nextShield,SHIELD_DIFF[difficulty]*0.65);
     shieldHitT = 0.6;
     shake = Math.max(shake, REDUCE ? 0 : 10 * u);
     burst(x, y, REDUCE ? 10 : 26, '#6FE3FF', 200 * u);
@@ -1837,7 +1932,7 @@
         sfx.boom();
         sfx.victory();
         const bonus = BOSS_BONUS + shields * SHIELD_BONUS;
-        score += bonus;
+        addPoints(bonus);
         float(cx, boss.y, '+' + bonus.toLocaleString(), UI.score);
       }
       if (lt >= LASER_END) startLanding();
@@ -1902,7 +1997,7 @@
     const playing = state === 'play';
     if (playing && slowT > 0) {
       slowT -= rdt;
-      if (slowT <= 0) { slowT = 0; sfx.slowOut(); musicSlow(false); }
+      if (slowT <= 1e-8) { slowT = 0; sfx.slowOut(); musicSlow(false); }
     }
     hitStopT = Math.max(0, hitStopT - rdt);
     // a new planet freezes the action for a beat (a "hit stop"), on top of slow-mo
@@ -1918,7 +2013,7 @@
     slowVis += ((slowT > 0 ? 1 : 0) - slowVis) * Math.min(1, rdt * (slowT > 0 ? 3 : 8));
     graceT = Math.max(0, graceT - rdt);
     shieldHitT = Math.max(0, shieldHitT - rdt);
-    if (playing) { elapsed += rdt; player.thrust = Math.max(0,player.thrust-rdt); }
+    if (playing) { elapsed += rdt; pickupGap = Math.max(0,pickupGap-rdt); player.thrust = Math.max(0,player.thrust-rdt); }
     if (playing) { musicTick(); if (!devRun && Math.floor(elapsed + 1e-8) !== lastSecond) checkAch(); }
 
     const spx = px(), spy = py(), sa0 = player.a;
@@ -2024,7 +2119,7 @@
         if (gap < d.r + SHIP + 26 * u) {
           d.approached = true;
         } else if (d.approached) {
-          d.near = true; nearCount++; score += 5;
+          d.near = true; nearCount++; addPoints(5);
           trackGoal('close', nearCount);
           echoNearMiss();
           shake = Math.max(shake, REDUCE ? 0 : 4 * u);
@@ -2112,14 +2207,15 @@
       }
     }
 
-    // shield pickup: spawns on a timer, collected like a spark
+    // Eligible pickup clocks use real play seconds, independent of hazard speed.
     if (playing) {
       // the countdown only runs while there's room for another layer, so
       // losing a layer never makes a replacement appear instantly
-      if (shields < shieldMax()) nextShield -= dt;
-      if (nextShield <= 0 && !shieldPickup && shields < shieldMax()) {
+      if (shields < shieldMax()) nextShield -= rdt;
+      if (nextShield <= 1e-8 && pickupGap<=0 && !shieldPickup && shields < shieldMax()) {
         shieldPickup = { a: pickupAngle(), life: 8 };
-        nextShield = SHIELD_DIFF[difficulty] * (0.7 + Math.random() * 0.6);
+        nextShield = pickupInterval(SHIELD_DIFF[difficulty]);
+        pickupGap = 2.5;
       }
       if (shieldPickup && shields >= shieldMax()) {
         const sx = cx + Math.cos(shieldPickup.a) * R_ORBIT, sy = cy + Math.sin(shieldPickup.a) * R_ORBIT;
@@ -2141,26 +2237,26 @@
           shieldPickup = null;
         } else if (shieldPickup.life <= 0) {
           shieldPickup = null;
+          nextShield = Math.min(nextShield, SHIELD_DIFF[difficulty]*0.48);
         }
       }
     }
 
     // slow-motion pickup: spawns on its own timer, collected like a spark
     if (playing) {
-      if (slowT <= 0) nextSlow -= dt;
-      if (nextSlow <= 0 && !slowPickup && slowT <= 0) {
+      if (slowT <= 0) nextSlow -= rdt;
+      if (nextSlow <= 1e-8 && pickupGap<=0 && !slowPickup && slowT <= 0) {
         slowPickup = { a: pickupAngle(), life: 8 };
-        nextSlow = SLOW_DIFF[difficulty] * (0.7 + Math.random() * 0.6) * (has('chrono') ? 0.7 : 1);
+        nextSlow = pickupInterval(SLOW_DIFF[difficulty]) * (has('chrono') ? 0.7 : 1);
+        pickupGap = 2.5;
       }
       if (slowPickup) {
         slowPickup.life -= dt;
         const sx = cx + Math.cos(slowPickup.a) * R_ORBIT, sy = cy + Math.sin(slowPickup.a) * R_ORBIT;
         if (Math.hypot(sx - ppx, sy - ppy) < pickR()) {
-          slowT = slowLen(); slowsGot++;
+          triggerSlow(); slowsGot++;
           announce(has('chrono') ? 'SLOW-MO + CHRONO' : 'SLOW-MO', 'HAZARDS · ' + slowLen() + 'S', UI.temp);
           burst(sx, sy, 16, '#B79CFF', 150 * u);
-          sfx.slowIn();
-          musicSlow(true);
           musicBuff();
           slowPickup = null;
         } else if (slowPickup.life <= 0) {
@@ -2176,7 +2272,7 @@
       const sx = cx + Math.cos(s.a) * R_ORBIT, sy = cy + Math.sin(s.a) * R_ORBIT;
       if (playing && Math.hypot(sx - ppx, sy - ppy) < pickR()) {
         const gain = sparkValue(planetStage, combo);
-        score += gain; sparkCount++;
+        addPoints(gain); sparkCount++;
         combo = Math.min(9, combo + 1);
         trackGoal('collector', sparkCount);
         trackGoal('chain', combo);
@@ -2234,16 +2330,16 @@
         graceT = Math.max(graceT, PLANET_GRACE);
         // a new planet already gives a breather (nearby space cleared, time
         // dipped), so no slow-mo hourglass for a while after it
-        nextSlow = Math.max(nextSlow, SLOW_AFTER_PLANET);
         const it = planetReward(planetStage+1);
         if (it) {
           grantItem(it);
           reward = { t: 0, ps, it, desc: it.desc };
         } else {
           // nothing left that would help: a modest score bonus, not a dud
-          score += PATCH_BONUS;
+          addPoints(PATCH_BONUS);
           reward = { t: 0, ps, bonus: true, it: {name: 'FULL LOADOUT', rarity: 0}, desc: 'SHIELDS FULL \u00b7 +' + PATCH_BONUS + ' SCORE' };
         }
+        nextSlow = Math.max(nextSlow, SLOW_AFTER_PLANET);
         sfx.reward(reward.it.rarity);
       }
     }
@@ -2291,11 +2387,11 @@
     for (let i = calloutQ.length - 1; i >= 0; i--) if (!calloutQ[i].key && calloutQ[i].queued > 3) calloutQ.splice(i, 1);   // stale: drop it
     if (!callout && !reward && calloutQ.length && !(has('nova') && novaT < 3 && state === 'play')) callout = calloutQ.shift();
 
-    if (playing && has('echo') && shields < shieldMax()) {
+    if (state === 'play' && has('echo') && shields < shieldMax()) {
       if (echoBank) { echoBank = 0; shields++; shieldGainFx('ECHO +1'); }
     }
     if (playing && has('nova')) {
-      novaT -= dt;
+      novaT -= rdt;
       if (novaT <= 0) {
         novaT = NOVA_EVERY;
         novas.push({ r: R_PLANET, maxR: R_ORBIT * 1.9, full: false, color: UI.upgrade, slow: true });
@@ -2309,7 +2405,7 @@
     if (moon) {
       moon.a += 3.2 * rdt;
       const wasCd = moon.cd > 0;
-      moon.cd = Math.max(0, moon.cd - dt);
+      moon.cd = Math.max(0, moon.cd - rdt);
       if (wasCd && moon.cd <= 0) { moon.ping = 0.5; sfx.moonReady(); }
       moon.ping = Math.max(0, moon.ping - dt);
       moon.intro = Math.max(0, moon.intro - dt);
@@ -2774,7 +2870,7 @@
       for (let i = 1; i < player.trail.length; i++) {
         const a0 = player.trail[i - 1], a1 = player.trail[i];
         const k = i / player.trail.length;
-        ctx.strokeStyle = 'rgba(255,154,60,' + (k * 0.5).toFixed(3) + ')';
+        ctx.strokeStyle = 'rgba(' + trails[career.trail][2] + ',' + (k * 0.6).toFixed(3) + ')';
         ctx.lineWidth = SHIP * 1.05 * k;
         ctx.lineCap = 'round';
         ctx.beginPath(); ctx.moveTo(a0.x, a0.y); ctx.lineTo(a1.x, a1.y); ctx.stroke();
@@ -2810,7 +2906,7 @@
       // live buffs, drawn on the ship itself so you never look away:
       // slow-mo is a violet ring that drains as it runs out
       if (slowT > 0) {
-        const f = Math.max(0, Math.min(1, slowT / slowLen()));
+        const f = Math.max(0, Math.min(1, slowT / slowDuration));
         ctx.strokeStyle = '#B79CFF'; ctx.lineWidth = 2.4 * u; ctx.lineCap = 'round';
         ctx.beginPath(); ctx.arc(0, 0, SHIP * 1.85, -Math.PI / 2, -Math.PI / 2 + f * 6.2832); ctx.stroke();
         ctx.lineCap = 'butt';
@@ -3279,7 +3375,8 @@
       goal: id => ({earned: !!achGot[id], progress: records[id] || 0}),
       runAwards: () => earnedRun.map(a => a.name),
       snap: () => ({
-        direction: player.dir, paused, nearCount,
+        career:career.points, trail:career.trail, careerNote:careerNote(), direction: player.dir, paused, nearCount,
+        angle:player.a, nextShield, nextSlow, shieldsGot, slowsGot, slowOut:!!slowPickup, shieldOut:!!shieldPickup, combo,
         hint: document.getElementById('lossHint').textContent,
         summary: document.getElementById('overSum').textContent,
         progress: document.getElementById('pauseProgress').textContent,
@@ -3301,6 +3398,8 @@
         shieldPickup = null; slowPickup = null; graceT = 0;
       },
       set: (o) => { if ('shields' in o) shields = o.shields; if ('graceT' in o) graceT = o.graceT;
+        if ('nextShield' in o) nextShield=o.nextShield;
+        if ('nextSlow' in o) nextSlow=o.nextSlow;
         if ('score' in o) score = o.score;
         if ('elapsed' in o) elapsed = o.elapsed; if ('bossTimer' in o && boss) boss.timer = o.bossTimer;
         if ('bossDelay' in o) bossDelay = o.bossDelay; if ('slowT' in o) slowT = o.slowT;
