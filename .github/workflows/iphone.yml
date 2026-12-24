@@ -1,0 +1,28 @@
+name: Orbit iPhone smoke build
+on:
+  push:
+    branches: [iphone-effects]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  simulator:
+    runs-on: macos-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check game and bundle inputs
+        run: |
+          python3 tests/check.py
+          python3 tests/iphone_check.py
+      - name: Compile unsigned iPhone simulator app
+        run: |
+          xcodebuild -project ios/Orbit.xcodeproj -scheme Orbit -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/OrbitBuild" \
+            CODE_SIGNING_ALLOWED=NO build
+          app="$RUNNER_TEMP/OrbitBuild/Build/Products/Debug-iphonesimulator/Orbit.app"
+          for item in index.html styles.css lighting.js balance.js runtime.js effects.js music/*.mp3; do
+            test -s "$app/$item"
+          done
