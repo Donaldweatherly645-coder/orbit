@@ -90,7 +90,8 @@
       <h3>Personal bests</h3><div id="records"></div>
       <h3>How to play</h3>
       <p>Tap, click or press Space to reverse. Watch the arcs fill as rocks approach. A dashed sector warns of a beam. Turn back before a trapped rock blocks your path.</p>
-      <p>Each shield absorbs one hit. Sparks gain value on each planet. Each catch adds 10% to the next spark, up to +90%. Miss one and only the bonus resets. Graze a rock safely for 5 points.</p>
+      <p>Each shield absorbs one hit. A dashed violet ring means slow motion is ready. It starts automatically when danger approaches.</p>
+      <p>Sparks gain value on each planet. Each catch adds 10% to the next spark, up to +90%. Miss one and only the bonus resets. Graze a rock safely for 5 points.</p>
       <p>Dodge shots when a saucer lights up. Reach planet 20 and survive until the planet cannon fires.</p>
       <details><summary>Practice</summary>
       <p>All Practice flights are unranked. Their points only advance the current flight. Turn Practice off to earn points and achievements again.</p>
@@ -839,6 +840,7 @@
     if (activeMode === difficulty) return;
     // Keep cannon charge proportional. Existing shots finish their original arcs.
     if (boss) boss.timer *= BOSS_DIFF[difficulty].time / BOSS_DIFF[activeMode].time;
+    shieldAdvance *= SHIELD_DIFF[difficulty] / SHIELD_DIFF[activeMode];
     nextShield *= SHIELD_DIFF[difficulty] / SHIELD_DIFF[activeMode];
     nextUFO *= UFO_DIFF[difficulty].spawnEvery[0] / UFO_DIFF[activeMode].spawnEvery[0];
     nextSlow *= SLOW_DIFF[difficulty] / SLOW_DIFF[activeMode];
@@ -962,6 +964,7 @@
   }
   let shake = 0, flash = 0, readyAt = 0, deathAt = -99;
   let shieldPickup = null, shields = 0, graceT = 0, shieldHitT = 0;
+  let slowReady = false, shieldAdvance = 0;
   let pickupGap = 0, slowDuration = SLOW_TIME;
   let slowPickup = null, nextSlow = 0, slowT = 0, timeScale = 1, slowVis = 0;
   let shieldsGot = 0, slowsGot = 0;   // pickups grabbed this run, for game over
@@ -1110,7 +1113,7 @@
     moon = null; echoCount = 0; echoBank = 0; novaT = 0; lastStandUsed = false;
     callout = null; calloutQ.length = 0;
     nextSlow = FIRST_SLOW[difficulty];
-    pickupGap = 0; slowDuration = SLOW_TIME;
+    slowReady = false; shieldAdvance = 0; pickupGap = 0; slowDuration = SLOW_TIME;
     planetStage = 0;
     boss = null; bossDelay = BOSS_DELAY; land = null; won = false; shipRad = 0;
     shake = 0; flash = 0;
@@ -1287,7 +1290,7 @@
 
   function die(cause) {
     state = 'over';
-    slowT = 0; hitStopT = 0;
+    slowReady = false; slowT = 0; hitStopT = 0;
     deathAt = performance.now();
     readyAt = deathAt + 700;
     shake = REDUCE ? 0 : 26 * u;
@@ -1633,7 +1636,7 @@
   // Forecast a few simple maneuvers before committing a new shot or beam.
   // Only use threats already on screen. Delaying an attack is preferable
   // to trapping a pilot between two simultaneous hazards.
-  function routeOpen(candidate, beam, flipAt, horizon) {
+  function routeOpen(candidate, beam, flipAt, horizon, movingOnly=false) {
     for (let n = 1; n <= Math.ceil(horizon*25); n++) {
       const t = n/25, dt = t*timeScale;
       const a = player.a + player.dir*SPEED*(t-2*Math.max(0,t-flipAt));
@@ -1645,7 +1648,7 @@
         if (o && (o.x+o.vx*dt-x)**2+(o.y+o.vy*dt-y)**2 < (16*u)**2) return false;
       }
       for (const d of debris) {
-        if (d.harmless || (d.snag && d.snag < dt)) continue;
+        if (d.harmless || (d.snag && (movingOnly || d.snag < dt))) continue;
         if (d.snag) {
           if (angGap(a,d.snagA+d.creep*dt) < (d.r+12*u)/R_ORBIT) return false;
         } else if ((d.x+d.vx*dt-x)**2+(d.y+d.vy*dt-y)**2 < (1.2*d.r+12*u)**2) return false;
@@ -1663,18 +1666,69 @@
     sfx.ufoFire();
     return true;
   }
+  function pickupClear(a) {
+    return !(boss?.beam && angGap(a,boss.beam.a)<boss.beam.w+0.25) &&
+      !debris.some(d => d.snag && angGap(a,d.snagA)<0.44) &&
+      !sparks.some(s => angGap(a,s.a)<0.24) &&
+      !(shieldPickup && angGap(a,shieldPickup.a)<0.24) &&
+      !(slowPickup && angGap(a,slowPickup.a)<0.24);
+  }
   function pickupAngle() {
     const start = Math.random()*Math.PI*2;
     for (let i=0;i<10;i++) {
       const a = start+i*2.4;
-      if (boss?.beam && angGap(a,boss.beam.a)<boss.beam.w+0.25) continue;
-      if (debris.some(d => d.snag && angGap(a,d.snagA)<0.44)) continue;
-      if (sparks.some(s => angGap(a,s.a)<0.24)) continue;
-      if (shieldPickup && angGap(a,shieldPickup.a)<0.24) continue;
-      if (slowPickup && angGap(a,slowPickup.a)<0.24) continue;
-      return a;
+      if (pickupClear(a)) return a;
     }
     return start;
+  }
+  const aheadAt = seconds => player.a + player.dir*SPEED*seconds;
+  function shieldAngle() {
+    const fallback = pickupAngle();
+    // Offer a shield before a spark or impact, with room to see it first.
+    const toSpark = sparks.some(s => {
+      const t = ((s.a-player.a)*player.dir % (2*Math.PI)+2*Math.PI) % (2*Math.PI) / SPEED;
+      return t>0.8 && t<1.95 && s.life>t*timeScale;
+    });
+    if (!toSpark && slowT<=0 && routeOpen(null,boss?.beam,Infinity,1.4)) return fallback;
+    for (const t of [0.56,0.42,0.72,0.32]) {
+      if (pickupClear(aheadAt(t)) && routeOpen(null,boss?.beam,Infinity,t)) return aheadAt(t);
+    }
+    return fallback;
+  }
+  function slowNeeded() {
+    if (graceT>0 || hitStopT>0 || novas.length) return false;
+    // A predicted collision, or two rocks converging on the ring. A lone
+    // stationary obstruction would only stay in the way longer if slowed.
+    if (!routeOpen(null,boss?.beam,Infinity,1.15,true)) return true;
+    let inbound=0;
+    for (const d of debris) {
+      if (d.harmless || d.snag) continue;
+      const gap=Math.hypot(d.x-cx,d.y-cy)-R_ORBIT;
+      if (gap>=0 && gap<=1.25*Math.hypot(d.vx,d.vy) && ++inbound===2) return true;
+    }
+    return false;
+  }
+  function releaseHourglass() {
+    if (!slowReady || slowT>0 || !slowNeeded()) return;
+    slowReady=false;
+    triggerSlow();
+    announce(has('chrono') ? 'SLOW-MO + CHRONO' : 'SLOW-MO', 'HAZARDS · ' + slowLen() + 'S', UI.temp, 'slow');
+    // Pull the next shield forward, never duplicate it or exceed capacity.
+    if (!shieldPickup && shields<shieldMax() && nextShield<=(shields ? SHIELD_DIFF[difficulty]*0.65 : 13)) {
+      shieldAdvance=Math.max(0,nextShield-0.55);
+      nextShield=Math.min(nextShield,0.55);
+      pickupGap=Math.min(pickupGap,0.55);
+    }
+  }
+  function offerSpark() {
+    // Borrow the next scheduled spark. Keep the original clock for the one after it.
+    if (sparks.length || nextSpark>2.2) return;
+    for (const t of [1.05,1.3,0.8]) {
+      if (!pickupClear(aheadAt(t))) continue;
+      spawnSpark(aheadAt(t));
+      nextSpark+=2.4+Math.random()*2.2;
+      return;
+    }
   }
   function spawnDebris(harmless) {
     const a = Math.random() * Math.PI * 2;
@@ -1700,8 +1754,8 @@
       near: false, harmless: !!harmless,
     });
   }
-  function spawnSpark() {
-    sparks.push({ a: pickupAngle(), life: 7, t: 0 });
+  function spawnSpark(a=pickupAngle()) {
+    sparks.push({ a, life: 7, t: 0 });
   }
   function spawnUFO(life) {
     const uc = UFO_DIFF[difficulty];
@@ -1943,7 +1997,7 @@
   function fireCannon() {
     state = 'finale';
     boss.phase = 'laser'; boss.t = 0; boss.beam = null;
-    slowT = 0; graceT = 0;
+    slowReady = false; slowT = 0; graceT = 0;
     shots = []; sparks = []; shieldPickup = null; slowPickup = null;
     novas.push({ r: R_PLANET, maxR: spawnR + 60, full: true, color: '#FFD24C' });
     musicStop(false);
@@ -2213,8 +2267,9 @@
       // losing a layer never makes a replacement appear instantly
       if (shields < shieldMax()) nextShield -= rdt;
       if (nextShield <= 1e-8 && pickupGap<=0 && !shieldPickup && shields < shieldMax()) {
-        shieldPickup = { a: pickupAngle(), life: 8 };
-        nextShield = pickupInterval(SHIELD_DIFF[difficulty]);
+        shieldPickup = { a: shieldAngle(), life: 8 };
+        nextShield = pickupInterval(SHIELD_DIFF[difficulty]) + shieldAdvance;
+        shieldAdvance=0;
         pickupGap = 2.5;
       }
       if (shieldPickup && shields >= shieldMax()) {
@@ -2235,6 +2290,7 @@
           burst(sx, sy, 14, '#6FE3FF', 140 * u);
           sfx.shieldGet();
           shieldPickup = null;
+          offerSpark();
         } else if (shieldPickup.life <= 0) {
           shieldPickup = null;
           nextShield = Math.min(nextShield, SHIELD_DIFF[difficulty]*0.48);
@@ -2242,10 +2298,10 @@
       }
     }
 
-    // slow-motion pickup: spawns on its own timer, collected like a spark
+    let justArmed=false;
     if (playing) {
       if (slowT <= 0) nextSlow -= rdt;
-      if (nextSlow <= 1e-8 && pickupGap<=0 && !slowPickup && slowT <= 0) {
+      if (nextSlow <= 1e-8 && pickupGap<=0 && !slowPickup && !slowReady && slowT <= 0) {
         slowPickup = { a: pickupAngle(), life: 8 };
         nextSlow = pickupInterval(SLOW_DIFF[difficulty]) * (has('chrono') ? 0.7 : 1);
         pickupGap = 2.5;
@@ -2254,8 +2310,8 @@
         slowPickup.life -= dt;
         const sx = cx + Math.cos(slowPickup.a) * R_ORBIT, sy = cy + Math.sin(slowPickup.a) * R_ORBIT;
         if (Math.hypot(sx - ppx, sy - ppy) < pickR()) {
-          triggerSlow(); slowsGot++;
-          announce(has('chrono') ? 'SLOW-MO + CHRONO' : 'SLOW-MO', 'HAZARDS · ' + slowLen() + 'S', UI.temp);
+          slowReady=true; slowsGot++;
+          justArmed=true;
           burst(sx, sy, 16, '#B79CFF', 150 * u);
           musicBuff();
           slowPickup = null;
@@ -2380,6 +2436,11 @@
         if (nv.slow && state === 'play') announce('NOVA PULSE', nv.hits ? nv.hits + ' CLEARED' : 'ALL CLEAR', UI.upgrade);
         novas.splice(n, 1);
       }
+    }
+    // Resolve scoring and planet clears first, so the wave cannot waste a charge.
+    if (state==='play' && slowReady) {
+      releaseHourglass();
+      if (justArmed && slowReady) announce('SLOW-MO READY','AUTO ON DANGER',UI.temp,'slow');
     }
     if (reward) { reward.t += rdt; if (reward.t > rewardDuration()) reward = null; }
     if (callout) { callout.t += rdt; if (callout.t > CALLOUT_TIME) callout = null; }
@@ -2904,7 +2965,13 @@
         ctx.setLineDash([]);
       }
       // live buffs, drawn on the ship itself so you never look away:
-      // slow-mo is a violet ring that drains as it runs out
+      // A banked hourglass becomes a solid countdown on activation.
+      if (slowReady && slowT<=0) {
+        ctx.strokeStyle = '#B79CFF'; ctx.lineWidth = 2*u;
+        ctx.setLineDash([4*u,3*u]);
+        ctx.beginPath(); ctx.arc(0,0,SHIP*1.85,0,2*Math.PI); ctx.stroke();
+        ctx.setLineDash([]);
+      }
       if (slowT > 0) {
         const f = Math.max(0, Math.min(1, slowT / slowDuration));
         ctx.strokeStyle = '#B79CFF'; ctx.lineWidth = 2.4 * u; ctx.lineCap = 'round';
@@ -3376,7 +3443,7 @@
       runAwards: () => earnedRun.map(a => a.name),
       snap: () => ({
         career:career.points, trail:career.trail, careerNote:careerNote(), direction: player.dir, paused, nearCount,
-        angle:player.a, nextShield, nextSlow, shieldsGot, slowsGot, slowOut:!!slowPickup, shieldOut:!!shieldPickup, combo,
+        angle:player.a, nextShield, nextSlow, slowReady, nextSpark, shieldsGot, slowsGot, slowOut:!!slowPickup, shieldOut:!!shieldPickup, combo,
         hint: document.getElementById('lossHint').textContent,
         summary: document.getElementById('overSum').textContent,
         progress: document.getElementById('pauseProgress').textContent,
@@ -3398,6 +3465,7 @@
         shieldPickup = null; slowPickup = null; graceT = 0;
       },
       set: (o) => { if ('shields' in o) shields = o.shields; if ('graceT' in o) graceT = o.graceT;
+        if ('nextSpark' in o) nextSpark=o.nextSpark;
         if ('nextShield' in o) nextShield=o.nextShield;
         if ('nextSlow' in o) nextSlow=o.nextSlow;
         if ('score' in o) score = o.score;
@@ -3468,6 +3536,7 @@
       menuStart, menuStop, musicStart, musicStop, musicSlow, mute: () => { soundAtPress = null; el.mute.click(); },
       pause: (on) => setPaused(on), paused: () => paused, musicRun: () => music.run, audioStats: () => Object.assign({}, audioStats, { ctx: actx ? actx.state : 'none' }),
       expireSpark: () => { sparks.push({ a: player.a + Math.PI, life: 0, t: 0 }); },
+      sparkAhead: t => spawnSpark(aheadAt(t)),
       sparkOnShip: () => { sparks.push({ a: player.a, life: 7, t: 0 }); },
       calloutText: () => (callout ? callout.name : null), calloutQueue: () => calloutQ.map((q) => q.name),
       hudShields: () => el.shieldV.textContent, shieldPickupOut: () => !!shieldPickup, shieldsGot: () => shieldsGot,
