@@ -199,7 +199,7 @@
   </div>
 </div>
 
-<script src="balance.js?v=5"></script>
+<script src="balance.js?v=6"></script>
 <script src="effects.js?v=4"></script>
 <script src="lighting.js"></script>
 <script src="runtime.js"></script>
@@ -208,7 +208,7 @@
   'use strict';
   const {
     DIFF, UFO_DIFF, UFO_SCALE, DEBRIS_HEAVY, lerp, SHIELD_DIFF,
-    FIRST_SHIELD, FIRST_SLOW, SHIELD_CAP, SLOW_DIFF, SLOW_TIME, SLOW_SCALE, SLOW_AFTER_PLANET, PLANET_CLEAR_TIME,
+    FIRST_SHIELD, canOfferSlow, SHIELD_CAP, SLOW_DIFF, SLOW_TIME, SLOW_SCALE, SLOW_AFTER_PLANET, PLANET_CLEAR_TIME,
     PLANET_GRACE, BOSS_DIFF, BOSS_DELAY, BOSS_ARRIVE, BEAM_BURN, ENRAGE,
     LASER_CHARGE, LASER_BOOM, LASER_END, LAND_TIME, LAND_HOLD, BOSS_BONUS,
     SHIELD_BONUS, PLANET_STAGES, sparkValue, STAGE_THRESH, stageFor,
@@ -1112,7 +1112,7 @@
     owned = {}; novas = []; reward = null; hitStopT = 0;
     moon = null; echoCount = 0; echoBank = 0; novaT = 0; lastStandUsed = false;
     callout = null; calloutQ.length = 0;
-    nextSlow = FIRST_SLOW[difficulty];
+    nextSlow = 0; // canOfferSlow gates the first drop independently of cooldown modifiers
     shieldAdvance = 0; pickupGap = 0; slowDuration = SLOW_TIME;
     planetStage = 0;
     boss = null; bossDelay = BOSS_DELAY; land = null; won = false; shipRad = 0;
@@ -2303,8 +2303,9 @@
     }
 
     if (playing) {
-      if (slowT <= 0) nextSlow -= rdt;
-      if (nextSlow <= 1e-8 && pickupGap<=0 && !slowPickup && slowT <= 0) {
+      const eligible = canOfferSlow(elapsed, planetStage, score);
+      if (slowT <= 0 && (eligible || nextSlow > 0)) nextSlow -= rdt;
+      if (eligible && nextSlow <= 1e-8 && pickupGap<=0 && !slowPickup && slowT <= 0) {
         const a=hourglassAngle();
         if (a!==null) {
           slowPickup = { a, life: 8 };
@@ -2402,6 +2403,7 @@
           addPoints(PATCH_BONUS);
           reward = { t: 0, ps, bonus: true, it: {name: 'FULL LOADOUT', rarity: 0}, desc: 'SHIELDS FULL \u00b7 +' + PATCH_BONUS + ' SCORE' };
         }
+        slowPickup = null; // an uncollected hourglass belongs to its original planet
         nextSlow = Math.max(nextSlow, SLOW_AFTER_PLANET);
         sfx.reward(reward.it.rarity);
       }
