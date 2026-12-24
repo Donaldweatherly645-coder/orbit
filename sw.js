@@ -12,6 +12,11 @@ const CACHE = 'orbit-v1';
 const CORE = [
   './',
   'index.html',
+  'styles.css?v=5',
+  'effects.js?v=4',
+  'lighting.js',
+  'balance.js?v=5',
+  'runtime.js',
   'manifest.webmanifest',
   'icons/icon-192.png',
   'icons/icon-512.png',
@@ -35,6 +40,10 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
 
   if (req.mode === 'navigate') {
+    // Only game navigations can replace the offline entry point.
+    const base = self.location.href.split('sw.js')[0];
+    const path = req.url.split('?')[0];
+    if (path !== base && path !== base + 'index.html') return;
     e.respondWith(
       fetch(req)
         .then((res) => {
@@ -42,7 +51,7 @@ self.addEventListener('fetch', (e) => {
           // 404 or error page from a mistyped or stale link
           if (res.ok) {
             const copy = res.clone();
-            caches.open(CACHE).then((c) => c.put('./', copy));
+            return caches.open(CACHE).then((c) => c.put('./', copy)).catch(() => {}).then(() => res);
           }
           return res;
         })
