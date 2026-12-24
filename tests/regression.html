@@ -175,6 +175,48 @@
       return [godState === 'play' && offState === 'over', `god on: ${godState}; dev off (god toggle left on): ${offState}`];
     });
 
+    section('4a. Collision fairness and run feedback');
+    const hazards = [
+      ['Rock impact', () => G().rock(0.5, 1)],
+      ['UFO shot', () => G().shot(60, 300)],
+      ['UFO collision', () => G().ufo(0.5)]
+    ];
+    for (const [label, spawn] of hazards) {
+      await check(label + ' is identified on the results screen', () => {
+        fresh('normal'); G().step(100); G().set({best: 0}); spawn(); G().step(30);
+        const s = S();
+        return [s.state === 'over' && s.hint.startsWith(label) && s.summary.includes('NEW BEST'), s.hint];
+      });
+      await check('Last Stand survives overlapping hits from ' + label, () => {
+        fresh('normal'); G().step(100); G().grant('last');
+        spawn(); spawn(); G().shotAt(2, 1); G().step(30);
+        const s = S();
+        return [s.state === 'play' && G().lastStandUsed() && s.graceT > 0 &&
+          s.shots === 1 && G().tags().shots[0] === 2 && !s.debris && !s.ufos];
+      });
+    }
+    await check('a direct hit cannot earn the shield that absorbs it', () => {
+      fresh('normal'); G().step(100); G().grant('echo');
+      for (let i=0; i<9; i++) G().nearMiss();
+      G().rock(0.5, 1); G().step(30);
+      return [S().state === 'over' && S().nearCount === 0 && G().echo().count === 9];
+    });
+    await check('reversing clear awards a single graze and Echo charge on exit', () => {
+      fresh('normal'); G().step(100); G().grant('echo');
+      G().rock(0.5, 1); G().step(10);
+      const approach = S().nearCount;
+      G().press(); G().step(45);
+      return [approach === 0 && S().nearCount === 1 && G().echo().count === 1];
+    });
+    await check('pause accounts for spark progress on every difficulty', () => {
+      for (const d of DIFFS) {
+        fresh(d); G().sparkOnShip(); G().step(1); G().pause(true);
+        if (!S().progress.endsWith((G().stageAt(1)-1) + 's')) return [false, d + ' ' + S().progress];
+      }
+      fresh('normal');
+      return [true];
+    });
+
     section('4b. Shield pickups: counts, rings, confirmations');
     for (const d of ['easy', 'normal', 'hard', 'extreme']) {
       await check(`${d}: every pickup updates HUD + confirmation to the cap, never past it`, () => {

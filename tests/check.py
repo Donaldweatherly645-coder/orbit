@@ -84,6 +84,7 @@ sw_failed = False
 if os.path.exists(JSC):
     subprocess.run([JSC, 'balance.js', 'lighting.js', 'tests/lighting_test.js'], check=True)
     subprocess.run([JSC, 'effects.js', 'runtime.js', 'tests/effects_test.js'], check=True)
+    subprocess.run([JSC, 'balance.js', 'runtime.js', 'lighting.js', 'effects.js', 'tests/audit.js'], check=True)
     out = subprocess.run([JSC, 'tests/sw_test.js'], capture_output=True, text=True)
     print(out.stdout.strip())
     sw_failed = 'FAIL' in out.stdout or out.returncode != 0 or ' passed' not in out.stdout

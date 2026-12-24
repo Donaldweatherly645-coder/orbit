@@ -53,7 +53,7 @@
       <p class="eyebrow">SINGLE-BUTTON ARCADE</p>
       <h1>ORBIT</h1>
       <div class="rule"></div>
-      <p class="blurb">Tap to <b>flip your orbit</b> and dodge falling debris and UFO fire. Grab sparks to chain a multiplier and shields to absorb hits.</p>
+      <p class="blurb"><b>Tap to reverse direction.</b> Dodge rocks and UFO fire. Collect shields to absorb hits and sparks to reach planet 20 faster. Outlast the Mothership.</p>
       <p class="diffLabel">DIFFICULTY</p>
       <div class="diffs" role="group" aria-label="Difficulty" data-diffs>
         <button class="diff" type="button" data-diff="easy">EASY</button>
@@ -119,6 +119,7 @@
 
     <div class="panel hidden" id="pausePanel" role="dialog" aria-label="Paused">
       <p class="eyebrow">PAUSED</p>
+      <p class="progressNote" id="pauseProgress"></p>
       <button class="prompt" type="button" id="resumeBtn">&#9654; RESUME</button>
       <button class="menuBtn hidden" type="button" id="haptics" aria-pressed="true">HAPTICS ON</button>
       <button class="menuBtn" type="button" id="pauseMenuBtn">BACK TO MAIN MENU</button>
@@ -129,6 +130,7 @@
       <p class="final" id="finalScore">0</p>
       <p class="winLine hidden" id="winLine">MOTHERSHIP DESTROYED &middot; SHIP LANDED</p>
       <p class="overSum" id="overSum"></p>
+      <p id="lossHint" class="lossHint" role="status"></p>
       <p class="diffLabel">DIFFICULTY</p>
       <div class="diffs" role="group" aria-label="Difficulty" data-diffs>
         <button class="diff" type="button" data-diff="easy">EASY</button>
@@ -794,6 +796,21 @@
   let debris = [], sparks = [], parts = [], floats = [], ufos = [], shots = [];
   let score = 0, combo = 1, elapsed = 0, nextDebris = 0, nextSpark = 0, nextUFO = 0, nextShield = 0;
   let sparkCount = 0, nearCount = 0;
+  let pendingClear = false;
+  const lossHints = {
+    rock: 'Rock impact. The red arc marks where a rock will cross.',
+    snag: 'Snagged rock. Reverse away until it breaks apart.',
+    ufo: 'UFO collision. Keep clear of the saucer itself.',
+    shot: 'UFO shot. Keep moving when the saucer fires.',
+    turret: 'Turret shot. Watch the lights below the Mothership.',
+    beam: 'Mothership beam. Leave the flashing arc before it fires.'
+  };
+  function progressNote() {
+    if (boss?.phase === 'fight') return 'Planet cannon ready in ' + Math.ceil(boss.timer) + 's';
+    if (planetStage === LAST - 1) return 'Final planet · Survive until the cannon fires';
+    const left = STAGE_THRESH[difficulty][planetStage+1] - elapsed - sparkCount * SPARK_PROGRESS;
+    return 'Planet ' + (planetStage+1) + ' / ' + LAST + ' · Next in ' + Math.max(1, Math.ceil(left)) + 's';
+  }
   let shake = 0, flash = 0, readyAt = 0, deathAt = -99;
   let shieldPickup = null, shields = 0, graceT = 0, shieldHitT = 0;
   let slowPickup = null, nextSlow = 0, slowT = 0, timeScale = 1, slowVis = 0;
@@ -912,6 +929,7 @@
 
   function reset(menu) {
     fx.reset();
+    pendingClear = false;
     clock.reset();
     player.a = -Math.PI / 2; player.dir = 1; player.trail.length = 0;
     debris = []; sparks = []; parts = []; floats = []; ufos = []; shots = [];
@@ -984,6 +1002,7 @@
 
   function start() {
     reset(false);
+    last = performance.now();
     const lv = devLevel();
     levelJump = lv > 1;
     devRun = devGod() || levelJump;
@@ -1026,6 +1045,7 @@
       resumeTok++;
       if (paused || state !== 'play') return;
       paused = true;
+      document.getElementById('pauseProgress').textContent = progressNote();
       el.pausePanel.classList.remove('hidden');
       if (actx) actx.suspend().catch(() => {});
       document.getElementById('resumeBtn').focus({ preventScroll: true });
@@ -1071,7 +1091,7 @@
   document.getElementById('menuBtn').addEventListener('click', backToMenu);
   document.getElementById('pauseMenuBtn').addEventListener('click', backToMenu);
 
-  function die() {
+  function die(cause) {
     state = 'over';
     slowT = 0; hitStopT = 0;
     deathAt = performance.now();
@@ -1087,7 +1107,7 @@
     fx.explode(px(), py(), 88*u, '#FF7936');
     feedback('crash');
     sfx.die();
-    showResults();
+    showResults(cause);
   }
   /* ---------- achievements ---------- */
   // Earned once, saved on this device. Dev runs never count.
@@ -1186,9 +1206,14 @@
     readyAt = performance.now() + 900;
     showResults();
   }
-  function showResults() {
+  function showResults(cause) {
     const s = Math.floor(score);
-    if (s > best && !devRun) { best = s; try { saves.setItem('orbit.best', String(best)); } catch (e) {} }
+    const record = s > best && !devRun;
+    const hint = document.getElementById('lossHint');
+    hint.textContent = lossHints[cause] || '';
+    hint.classList.toggle('hidden', !hint.textContent);
+    if (record) { best = s; try { saves.setItem('orbit.best', String(best)); } catch (e) {} }
+    document.getElementById('againPrompt').disabled = true;
     el.finalScore.textContent = s.toLocaleString();
     el.stTime.textContent = elapsed.toFixed(1) + 's';
     el.stSparks.textContent = sparkCount;
@@ -1199,7 +1224,8 @@
     el.stBuffs.textContent = buffCount;
     el.stBuffsAll.textContent = buffsAllTime.toLocaleString();
     document.getElementById('overSum').textContent =
-      DIFF[difficulty].label + ' \u00b7 ' + PLANET_STAGES[planetStage].label + ' \u00b7 ' + elapsed.toFixed(1) + 's';
+      DIFF[difficulty].label + ' · ' + (planetStage + 1) + '/' + LAST + ' ' +
+      PLANET_STAGES[planetStage].label + ' · ' + elapsed.toFixed(1) + 's' + (record ? ' · NEW BEST' : '');
     el.over.classList.toggle('win', won);
     el.overEyebrow.textContent = (won ? 'MISSION COMPLETE' : 'ORBIT LOST') + (devRun ? ' \u00b7 DEV RUN' : '');
     // the dev controls follow you to the game-over screen
@@ -1209,6 +1235,7 @@
     el.titleBest.textContent = best.toLocaleString();
     el.overlay.scrollTop = 0;
     el.over.classList.remove('hidden');
+    el.over.scrollTop = 0;
   }
 
   // the ship's nose, a ship-length ahead of its centre in the direction it flies
@@ -1284,13 +1311,19 @@
     }
   }
   window.addEventListener('pointerdown', press);
+  // Assistive activation can dispatch a click with no preceding pointer.
+  document.querySelectorAll('.playBtn').forEach(button => button.addEventListener('click', e => {
+    if (e.detail === 0 && (state === 'menu' || state === 'over')) press(e);
+  }));
   window.addEventListener('keydown', (e) => {
     if (e.defaultPrevented) return;
     if (e.code === 'Space' || e.code === 'ArrowLeft' || e.code === 'ArrowRight' || e.code === 'Enter') {
       // a focused button owns the key; don't steal it to flip the ship --
       // except the play button itself, which Space/Enter should activate
       const focused = document.activeElement;
-      if (focused && focused.closest && focused.closest('button') && !focused.classList.contains('playBtn')) return;
+      const arrow = e.code === 'ArrowLeft' || e.code === 'ArrowRight';
+      if (focused?.closest?.('button') && !focused.classList.contains('playBtn') &&
+          !(arrow && state === 'play' && !paused)) return;
       e.preventDefault(); if (!e.repeat) press(null);
     }
     if (!e.repeat && e.code === 'KeyM') el.mute.click();
@@ -1369,7 +1402,7 @@
     for (let i = ufos.length - 1; i >= 0; i--) if (near(ufos[i])) { burst(ufos[i].x, ufos[i].y, REDUCE ? 6 : 18, UI.upgrade, 140 * u); ufos.splice(i, 1); }
     burst(x0, y0, REDUCE ? 10 : 34, UI.upgrade, r * 1.6);
   }
-  function takeHit(x, y) {
+  function takeHit(x, y, cause) {
     if (graceT > 0 || devGod()) return 'grace';
     if (shields > 0) { shieldAbsorb(x, y); return 'absorbed'; }
     if (has('last') && !lastStandUsed) {
@@ -1379,13 +1412,15 @@
       lastStandUsed = true;
       graceT = LAST_STAND_GRACE;
       flash = 1;
-      clearNear(px(), py(), LAST_STAND_R());
+      // Only remove the colliding item in its loop. Clearing the other
+      // arrays mid-iteration can invalidate the next index or erase a distant rock.
+      pendingClear = true;
       announce('LAST STAND', 'FATAL HIT SURVIVED', UI.upgrade);
       sfx.nova();
       if (slowT <= 0) { slowT = slowLen(); sfx.slowIn(); musicSlow(true); }
       return 'absorbed';
     }
-    die();
+    die(cause);
     return 'dead';
   }
   // A shield absorbs exactly one hit and is gone. No safe window follows:
@@ -1487,7 +1522,7 @@
           if (tu.chargeT >= ufoChargeTime()) {
             const tp = turretPos(i);
             const ang = Math.atan2(ppy - tp.y, ppx - tp.x);
-            shots.push({ x: tp.x, y: tp.y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd });
+            shots.push({ turret: true, x: tp.x, y: tp.y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd });
             sfx.ufoFire();
             tu.charging = false;
             tu.fireT = randIn(bc.fireEvery) * rate * TURRETS.length / 2;
@@ -1517,7 +1552,7 @@
         }
         // each beam can cost at most one shield layer, like any other hit
         if (b.fired && !b.hit && Math.abs(angDiff(b.a, player.a)) < b.w) {
-          const res = takeHit(ppx, ppy);
+          const res = takeHit(ppx, ppy, 'beam');
           if (res === 'dead') return 'dead';
           if (res === 'absorbed') b.hit = true;
         }
@@ -1738,11 +1773,17 @@
       if (playing) {
         const gap = Math.hypot(d.x - ppx, d.y - ppy);
         if (rockHits(d, hx0, hy0)) {
-          const res = takeHit(d.x, d.y);
+          d.touched = true;
+          const res = takeHit(d.x, d.y, d.snag ? 'snag' : 'rock');
           if (res === 'dead') return;
           if (res === 'absorbed') { debris.splice(i, 1); continue; }
         }
-        if (!d.near && gap < d.r + SHIP + 26 * u) {
+        // A close approach only becomes a near miss on separation.
+        // Otherwise a direct hit can award its own tenth Echo Shield charge.
+        if (d.touched || d.near) continue;
+        if (gap < d.r + SHIP + 26 * u) {
+          d.approached = true;
+        } else if (d.approached) {
           d.near = true; nearCount++; score += 5;
           echoNearMiss();
           shake = Math.max(shake, REDUCE ? 0 : 4 * u);
@@ -1811,7 +1852,7 @@
         }
 
         if (hitsShip(ux0, uy0, uu.x, uu.y, uu.r)) {
-          const res = takeHit(uu.x, uu.y);
+          const res = takeHit(uu.x, uu.y, 'ufo');
           if (res === 'dead') return;
           if (res === 'absorbed') { ufos.splice(i, 1); continue; }
         }
@@ -1826,7 +1867,7 @@
       if (Math.hypot(s.x - cx, s.y - cy) > spawnR) { shots.splice(i, 1); continue; }
       if (playing) {
         if (hitsShip(sx0, sy0, s.x, s.y, 4 * u)) {
-          const res = takeHit(s.x, s.y);
+          const res = takeHit(s.x, s.y, s.turret ? 'turret' : 'shot');
           if (res === 'dead') return;
           if (res === 'absorbed') { shots.splice(i, 1); continue; }
         }
@@ -1936,6 +1977,7 @@
         }
         levelJump = false;
         planetStage = newStage;
+        checkAch();
         const ps = PLANET_STAGES[planetStage];
         burst(cx, cy, REDUCE ? 14 : 60, ps.core, 260 * u);
         burst(cx, cy, REDUCE ? 8 : 30, '#FFFFFF', 180 * u);
@@ -1972,6 +2014,11 @@
       if (bossDelay <= 0 && !reward) spawnBoss();
     }
     if (boss && updateBoss(rdt, dt, ppx, ppy) === 'dead') return;
+
+    if (pendingClear) {
+      pendingClear = false;
+      clearNear(px(), py(), LAST_STAND_R());
+    }
 
     // shockwaves: sweep outward from the planet, erasing hazards they pass
     for (let n = novas.length - 1; n >= 0; n--) {
@@ -2323,7 +2370,7 @@
       // snagged: a pulsing red glow, flickering in its last half second
       const snagged = d.snag > 0;
       const dying = snagged && d.snag < 0.5;
-      if (dying && Math.floor(t * 14) % 2) continue;
+      // Only pulse the halo. The solid hazard stays visible until removal.
 
       ctx.save();
       ctx.translate(d.x, d.y); ctx.rotate(d.rot);
@@ -2336,7 +2383,7 @@
       }
       ctx.closePath();
       if (snagged) {
-        const p = 0.6 + 0.4 * Math.sin(t * 9);
+        const p = REDUCE ? 0.7 : 0.6 + 0.4 * Math.sin(t * (dying ? 20 : 9));
         ctx.shadowColor = '#FF4D5E'; ctx.shadowBlur = (10 + 10 * p) * u;
         ctx.fillStyle = '#5A1C22'; ctx.fill();
         ctx.shadowBlur = 0;
@@ -2837,6 +2884,11 @@
     const dt = (now - last) / 1000;
     last = now;
     if (!paused) clock.advance(dt);
+    if (state === 'over') {
+      const retry = document.getElementById('againPrompt');
+      const locked = now < readyAt;
+      if (retry.disabled !== locked) retry.disabled = locked;
+    }
     draw(now);
     el.stage.classList.toggle('playing', state === 'play' || state === 'finale');
     el.pause.classList.toggle('hidden', state !== 'play');
@@ -2899,7 +2951,10 @@
       resize,
       rockPosition: () => [(debris[0].x - cx) / u, (debris[0].y - cy) / u, debris[0].r / u, debris[0].vx / u],
       snap: () => ({
-        direction: player.dir, paused,
+        direction: player.dir, paused, nearCount,
+        hint: document.getElementById('lossHint').textContent,
+        summary: document.getElementById('overSum').textContent,
+        progress: document.getElementById('pauseProgress').textContent,
         state, difficulty, shields, shieldMax: shieldMax(), planetStage, elapsed, score: Math.floor(score), best,
         devRun, boss: boss ? boss.phase : null, land: !!land, won, shipRad, timeScale, slowT, graceT, hitStopT,
         debris: debris.length, ufos: ufos.length, shots: shots.length, ach: Object.keys(achGot).length,

@@ -9,7 +9,7 @@ A single-button arcade game. Debris is falling toward the planet — the only th
 Your ship is locked in a fixed orbit around the planet. Press the one button to flip which direction you're circling — that's the entire control scheme.
 
 - **Dodge** debris by timing your flips so you're never where a piece lands.
-- **Graze** debris closely without touching it for a small score bonus (a near miss).
+- **Graze** debris closely without touching it for a five-point bonus when you move clear. A direct hit never awards a near miss.
 - **Grab sparks** as they appear on the orbit ring to build a score multiplier — the longer your streak, the more each spark is worth.
 - **Grab shields** to survive hits. Each shield absorbs exactly one hit and is gone -- the next thing that touches you gets through. How many you can hold depends on the difficulty: 2 on EASY and NORMAL, 3 on HARD, 4 on EXTREME (shown as rings around your ship and dots in the HUD), with a red "SHIELD -1" / "SHIELD DOWN" flash so you always know where you stand.
 - **Catch the violet hourglass** for three seconds of slow motion: every hazard crawls at 40% speed while your ship keeps full speed, then time eases back up to normal.
@@ -78,6 +78,8 @@ Orbit works as a Home Screen app: it gets its own icon, opens full screen with n
 **No sound?** Browsers keep every page silent until you tap it once, so the sound button in the top-right corner reads **TAP FOR SOUND** until sound is on (tapping anywhere else works too), then **TAP TO MUTE**. It's the same button on the title, during a run and on the game-over screen, and it never starts or steers the game.
 
 **Pause:** during a run, the ❚❚ button under the sound button (or `Esc` / `P`) pauses everything -- the game, every timer and all sound. Leaving the app mid-run pauses it too. **RESUME** picks up exactly where you left off, with sound as it was; **BACK TO MAIN MENU** ends the run (it isn't scored) and fades over to the menu song. On iPhone: On iOS 17 and later, music plays even with the silent switch on; on older iOS, flip the side switch off silent.
+
+Pause to see your current planet and progress to the next one. After a crash, the results show the hazard that ended the run and a tip for the next attempt. A new personal best is marked above the difficulty buttons.
 
 ## Planet surfaces
 

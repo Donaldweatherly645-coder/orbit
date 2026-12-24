@@ -62,3 +62,11 @@ These can't be checked from a desktop browser or the simulated service worker:
 - **Both:** a real Home Screen copy picks up a new version of the game, and of a replaced song, after an update.
 
 Running `tests/regression.html` from the live site on the phone covers a lot of this automatically. Its install/offline section uses that phone's real service worker.
+
+## Gameplay audit
+
+`check.py` runs `audit.js` when JavaScriptCore is available. It loads the game with minimal DOM substitutes, disables rendering and audio, and uses the test-only save store. The 390 × 844 simulation measures 60 hands-off relaunches per difficulty with seeds 1 through 60. Each stops on death or after 60 seconds. The initial median times were 13.23s (Easy), 12.56s (Normal), 8.63s (Hard) and 6.95s (Extreme). These are coasting measurements, not targets for players.
+
+A second pass uses seed 233 and God Mode on each difficulty. It checks that all 20 planets appear, the Mothership reaches combat, and victory ends without a stale crash hint. It does not establish that a human can dodge every combination.
+
+Section 4a in the browser suite covers Last Stand with overlapping hazards, near misses, Echo Shield, crash explanations and spark-adjusted progress. On a phone, also check that a new player can reverse without coaching, see a red rock until it breaks, identify why they lost and find the relaunch button without scrolling. Check both smaller and larger displays before tuning spawn rates.

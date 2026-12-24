@@ -337,3 +337,15 @@
 .iphone #pausePanel .menuBtn { min-height:44px; width:100% }
 .iphone .panel { max-height:calc(100dvh - max(72px, env(safe-area-inset-top) + 54px) - max(20px, env(safe-area-inset-bottom))) }
 #pausePanel #haptics.hidden { display:none }
+
+/* Stable launch controls and compact feedback above the replay button. */
+.playBtn.blink { animation:none; color:var(--flare); background:#ff9a3c12 }
+.playBtn:active { background:#ff9a3c30 }
+#overSum { letter-spacing:.06em; line-height:1.5; color:var(--ice) }
+.lossHint,.progressNote { font-size:14px; line-height:1.4; margin:8px auto; color:var(--flare); max-width:32ch }
+#over .diffLabel { margin-top:12px }
+@media (max-width:480px) {
+  .diffs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px }
+  .diff { padding:9px 4px }
+}
+.playBtn:disabled { opacity:.52; cursor:default }
