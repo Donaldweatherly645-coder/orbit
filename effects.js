@@ -68,6 +68,7 @@ const OrbitEffects = (() => {
       g.restore();
     }
     return {
+      setReduced(value) { reduced = value; if (value) { previous = -1; blasts.length = 0; } },
       blasts, explode, advance, drawPlanet, draw,
       transform(stage) { if (!reduced) { previous = stage; age = 0; } },
       reset() { blasts.length = 0; previous = -1; age = 0; }

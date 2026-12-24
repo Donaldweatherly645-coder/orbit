@@ -159,7 +159,7 @@
       return [end === 'over' && s.score > 0 && s.best === s.score && s.ach >= 1, `ended "${end}", best 0 -> ${s.best}, run score ${s.score}, achievements 0 -> ${s.ach}`];
     });
     await check('a dev run (level select) never records best, achievements or all-time buffs', () => {
-      G().set({ best: 0, clearAch: true }); const b = S();
+      fresh('normal'); G().set({ best: 0, clearAch: true }); const b = S();
       G().dev({ on: true, god: false, lvl: true, level: 12 }); G().setDifficulty('normal'); G().start(); G().quiet();
       const isDev = S().devRun;
       G().step(60 * 4); G().set({ elapsed: 400 }); G().step(5); const end = crash();

@@ -28,7 +28,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oxanium:wght@300;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="styles.css?v=3">
+<link rel="stylesheet" href="styles.css?v=4">
 </head>
 <body>
 <div id="stage">
@@ -53,7 +53,7 @@
     <div class="panel" id="title">
       <p class="eyebrow">One button · 20 worlds</p>
       <h1>ORBIT</h1>
-      <p class="bestLine">Personal best <span id="titleBest">0</span></p>
+      <p class="bestLine">Best <span id="titleBest">0</span></p>
       <p class="blurb"><b>Tap to reverse.</b> Dodge rocks and UFO fire.<br>Collect sparks to hit the next score target.</p>
       <p class="diffLabel">Difficulty</p>
       <div class="diffs" role="group" aria-label="Difficulty" data-diffs>
@@ -75,14 +75,21 @@
       <button class="closeX" type="button" data-popup-close aria-label="Close settings">×</button>
       <h2>Settings</h2>
       <button class="menuBtn soundSwitch" type="button" data-sound>Sound</button>
+      <div class="options">
+        <button type="button" data-opt="music">Music</button>
+        <button type="button" data-opt="sounds">Effects</button>
+        <button type="button" data-opt="contrast">High contrast</button>
+        <button type="button" data-opt="calm">Less motion</button>
+      </div>
+      <h3>Personal bests</h3><div id="records"></div>
       <h3>How to play</h3>
-      <p>Tap, click or press Space to reverse. A red arc marks an incoming rock. Turn back before a trapped rock blocks your path.</p>
+      <p>Tap, click or press Space to reverse. Watch the arcs fill as rocks approach. A dashed sector warns of a beam. Turn back before a trapped rock blocks your path.</p>
       <p>Each shield absorbs one hit. Sparks gain value on each planet. Each catch adds 10% to the next spark, up to +90%. Miss one and only the bonus resets. Graze a rock safely for 5 points.</p>
-      <p>Reach planet 20 and survive until the planet cannon fires.</p>
-      <h3>Practice</h3>
-      <p>God Mode and starting beyond planet 1 disable records and achievements.</p>
+      <p>Dodge shots when a saucer lights up. Reach planet 20 and survive until the planet cannon fires.</p>
+      <details><summary>Practice</summary>
+      <p>Invincibility and starting beyond planet 1 disable records and achievements.</p>
           <div id="devBox">
-            <button class="devToggle" type="button" id="devToggle" aria-pressed="false">DEV MODE: OFF</button>
+            <button class="devToggle" type="button" id="devToggle" aria-pressed="false">PRACTICE OFF</button>
             <div id="devTools" class="hidden">
               <div class="devRow">
                 <button class="devOpt" type="button" id="devGod" aria-pressed="false">GOD MODE: OFF</button>
@@ -98,6 +105,7 @@
               </div>
             </div>
           </div>
+      </details>
       <button class="menuBtn" type="button" data-popup-close>Done</button>
     </div>
 
@@ -149,6 +157,7 @@
       <p class="final" id="finalScore">0</p>
       <p class="winLine hidden" id="winLine">MOTHERSHIP DESTROYED &middot; SHIP LANDED</p>
       <p class="overSum" id="overSum"></p>
+      <p id="gap"></p>
       <p id="lossHint" class="lossHint" role="status"></p>
       <p class="diffLabel">DIFFICULTY</p>
       <div class="diffs" role="group" aria-label="Difficulty" data-diffs>
@@ -162,29 +171,26 @@
       <button class="menuBtn" type="button" id="menuBtn">BACK TO MAIN MENU</button>
       <div id="earnedRun"></div>
       <div class="more" id="overMore">
+        <details id="runDetails"><summary>Run details</summary>
         <div class="stats">
           <div class="stat"><span class="k">TIME ALOFT</span><span class="v" id="stTime">0.0s</span></div>
           <div class="stat"><span class="k">SPARKS</span><span class="v" id="stSparks">0</span></div>
           <div class="stat"><span class="k">NEAR MISSES</span><span class="v" id="stNear">0</span></div>
           <div class="stat best"><span class="k">BEST</span><span class="v" id="stBest">0</span></div>
-          <div class="stat"><span class="k">MODE</span><span class="v" id="stMode">NORMAL</span></div>
-          <div class="stat"><span class="k">PLANET</span><span class="v" id="stPlanet">DORMANT</span></div>
-          <div class="stat"><span class="k">BUFFS</span><span class="v" id="stBuffs">0</span></div>
-          <div class="stat"><span class="k">ALL-TIME BUFFS</span><span class="v" id="stBuffsAll">0</span></div>
         </div>
-        <div class="actions"><button class="achBtn" type="button" data-ach-open>Achievements <span data-ach-count>0/16</span></button>
-        <button class="menuBtn" type="button" data-settings>Settings</button></div>
         <div id="overBuffs" class="hidden">
           <p class="diffLabel">BUFFS COLLECTED</p>
           <div class="list" id="overBuffsList"></div>
-        </div>
+        </div></details>
+        <div class="actions"><button class="achBtn" type="button" data-ach-open>Achievements <span data-ach-count>0/16</span></button>
+        <button class="menuBtn" type="button" data-settings>Settings</button></div>
       </div>
     </div>
   </div>
 </div>
 
-<script src="balance.js?v=3"></script>
-<script src="effects.js"></script>
+<script src="balance.js?v=4"></script>
+<script src="effects.js?v=4"></script>
 <script src="lighting.js"></script>
 <script src="runtime.js"></script>
 <script>
@@ -203,7 +209,9 @@
   const clock = OrbitRuntime.clock(update);
   const cv = document.getElementById('field');
   const ctx = cv.getContext('2d', { alpha: false });
-  const REDUCE = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const opts = {music:true, sounds:true, contrast:false, calm:matchMedia('(prefers-reduced-motion: reduce)').matches};
+  try { Object.assign(opts, JSON.parse(saves.getItem('orbit.options') || '{}')); } catch (_) {}
+  let REDUCE = opts.calm;
 
   const fx = OrbitEffects.create(REDUCE);
   const native = location.protocol === 'orbit:' && window.webkit?.messageHandlers?.orbit;
@@ -250,10 +258,6 @@
     stSparks: document.getElementById('stSparks'),
     stNear: document.getElementById('stNear'),
     stBest: document.getElementById('stBest'),
-    stMode: document.getElementById('stMode'),
-    stPlanet: document.getElementById('stPlanet'),
-    stBuffs: document.getElementById('stBuffs'),
-    stBuffsAll: document.getElementById('stBuffsAll'),
     titleBest: document.getElementById('titleBest'),
     overlay: document.getElementById('overlay'),
     shieldBadge: document.getElementById('shieldBadge'),
@@ -267,21 +271,7 @@
   let R_PLANET = 52, R_ORBIT = 155, SHIP = 9;
   let stars = [];
 
-  // EXTREME mode's background: a handful of slow, drifting, hue-cycling
-  // glow blobs, generated once. Pure functions of time, so no per-frame
-  // state and no resize bookkeeping needed.
-  const psyBlobs = Array.from({ length: 6 }, (_, i) => ({
-    hueBase: (360 / 6) * i + Math.random() * 40,
-    hueSpeed: 8 + Math.random() * 10,       // deg/s
-    freqX: 0.05 + Math.random() * 0.05,
-    freqY: 0.04 + Math.random() * 0.06,
-    phaseX: Math.random() * 6.283,
-    phaseY: Math.random() * 6.283,
-    ampXr: 0.26 + Math.random() * 0.18,     // fraction of W
-    ampYr: 0.26 + Math.random() * 0.18,     // fraction of H
-    radiusR: 0.16 + Math.random() * 0.10,   // fraction of min(W,H)
-  }));
-
+  let skyMode = null, oldSky = null, skyStart = 0;
   function resize() {
     const oldX = cx, oldY = cy, oldScale = u;
     const hadSize = W > 0 && H > 0;
@@ -320,7 +310,7 @@
   // Sound is "on" once the browser has allowed audio and you haven't muted
   // it. Menu and pause controls reflect the same audio state.
   let audioReady = false, soundAtPress = null, paused = false;
-  const soundOn = () => !muted && audioReady;
+  const soundOn = () => !muted && audioReady && (opts.music || opts.sounds);
   function syncSound() {
     const on = soundOn();
     el.mute.textContent = on ? 'TAP TO MUTE' : 'TAP FOR SOUND';
@@ -351,7 +341,7 @@
   // (counted for the regression page: sounds made on a stopped clock)
   const audioStats = { tones: 0, tonesSuspended: 0, songs: 0, menus: 0 };
   function tone(f1, f2, dur, type, vol) {
-    const a = ac(); if (!a || muted) return;
+    const a = ac(); if (!a || muted || !opts.sounds) return;
     if (a.state === 'running') audioStats.tones++; else audioStats.tonesSuspended++;
     const o = a.createOscillator(), g = a.createGain();
     o.type = type;
@@ -364,7 +354,7 @@
     o.start(); o.stop(a.currentTime + dur + 0.03);
   }
   function hiss(dur, vol) {
-    const a = ac(); if (!a || muted) return;
+    const a = ac(); if (!a || muted || !opts.sounds) return;
     const len = Math.floor(a.sampleRate * dur);
     const buf = a.createBuffer(1, len, a.sampleRate);
     const dat = buf.getChannelData(0);
@@ -376,7 +366,7 @@
   }
   // several short notes in a row, scheduled on the audio clock
   function chime(freqs, gap, delay, type, vol) {
-    const a = ac(); if (!a || muted) return;
+    const a = ac(); if (!a || muted || !opts.sounds) return;
     freqs.forEach((f, i) => {
       const t = a.currentTime + delay + i * gap;
       const o = a.createOscillator(), g = a.createGain();
@@ -585,7 +575,7 @@
       const at = Math.max(a.currentTime, music.silentAt + HANDOFF_GAP);
       const g = a.createGain();
       g.gain.setValueAtTime(0, at);
-      g.gain.linearRampToValueAtTime(muted ? 0 : MUSIC_VOL * SONG_LEVEL, at + MENU_FADE_IN);
+      g.gain.linearRampToValueAtTime(muted || !opts.music ? 0 : MUSIC_VOL * SONG_LEVEL, at + MENU_FADE_IN);
       g.connect(a.destination);
       const src = a.createBufferSource();
       src.buffer = buf; src.loop = true;
@@ -709,7 +699,7 @@
     music.failed = false;
     musicStop(paused ? 0 : RESTART_FADE);
     const g = a.createGain();
-    g.gain.value = muted ? 0 : MUSIC_VOL;
+    g.gain.value = muted || !opts.music ? 0 : MUSIC_VOL;
     g.connect(a.destination);
     music.gain = g; music.bus = makeBus(a, g);
     music.slow = false; music.src = null;
@@ -760,19 +750,47 @@
     const wasOn = soundAtPress !== null ? soundAtPress : soundOn();
     soundAtPress = null;
     muted = wasOn;
+    if (!muted && !opts.music && !opts.sounds) {
+      opts.music = opts.sounds = true;
+      try { saves.setItem('orbit.options', JSON.stringify(opts)); } catch (_) {}
+      optionLabels();
+    }
     ac();
+    updateMix();
+  });
+  function updateMix() {
     syncSound();
     if (music.timer) {
       const t = actx.currentTime;
       music.gain.gain.cancelScheduledValues(t);
-      music.gain.gain.setTargetAtTime(muted ? 0 : MUSIC_VOL, t, 0.05);
+      music.gain.gain.setTargetAtTime(muted || !opts.music ? 0 : MUSIC_VOL, t, 0.05);
     }
     if (menu.gain) {
       const t = actx.currentTime;
       menu.gain.gain.cancelScheduledValues(t);
-      menu.gain.gain.setTargetAtTime(muted ? 0 : MUSIC_VOL * SONG_LEVEL, t, 0.05);
+      menu.gain.gain.setTargetAtTime(muted || !opts.music ? 0 : MUSIC_VOL * SONG_LEVEL, t, 0.05);
     }
-  });
+  }
+  const options = document.querySelectorAll('[data-opt]');
+  function optionLabels() {
+    for (const b of options) {
+      b.setAttribute('aria-pressed', String(opts[b.dataset.opt]));
+      b.textContent = b.dataset.label + (opts[b.dataset.opt] ? ' · On' : ' · Off');
+    }
+  }
+  for (const b of options) {
+    b.dataset.label = b.textContent;
+    b.addEventListener('click', () => {
+      const key = b.dataset.opt;
+      opts[key] = !opts[key];
+      if ((key === 'music' || key === 'sounds') && opts[key]) muted = false;
+      REDUCE = opts.calm;
+      fx.setReduced(REDUCE);
+      try { saves.setItem('orbit.options', JSON.stringify(opts)); } catch (_) {}
+      optionLabels(); updateMix();
+    });
+  }
+  optionLabels();
 
   document.querySelectorAll('[data-sound]').forEach(b => b.addEventListener('click', () => el.mute.click()));
   syncSound();
@@ -804,7 +822,7 @@
   let difficulty = 'normal';
   try {
     const saved = saves.getItem('orbit.difficulty');
-    if (saved && DIFF[saved]) difficulty = saved;
+    if (saved && Object.hasOwn(DIFF,saved)) difficulty = saved;
   } catch (e) {}
 
   const diffButtons = document.querySelectorAll('[data-diff]');
@@ -823,13 +841,14 @@
     musicStart();
   }
   function setDifficulty(id) {
-    if (!DIFF[id]) return;
+    if (!Object.hasOwn(DIFF,id)) return;
     difficulty = id;
     try { saves.setItem('orbit.difficulty', id); } catch (e) {}
     diffButtons.forEach((b) => {
       const on = b.dataset.diff === id;
       b.setAttribute('aria-pressed', String(on));
     });
+    refreshBests();
     songFetch(songFor());
     if (state === 'play' && !paused) applyMode();
     if (state === 'over' && music.timer) musicStart();
@@ -839,11 +858,24 @@
   /* ---------- state ---------- */
   let mixed = false, activeMode = difficulty;
   let state = 'menu';        // menu | play | finale | over
+  const scores = {};
+  let legacyBest = 0;
+  try {
+    legacyBest = Number(saves.getItem('orbit.best')) || 0;
+    Object.assign(scores, JSON.parse(saves.getItem('orbit.scores') || '{}'));
+  } catch (_) {}
+  const recordMode = () => mixed ? 'mixed' : activeMode;
+  const bestFor = mode => Math.max(0, Number(scores[mode]) || 0);
+  function refreshBests() {
+    el.titleBest.textContent = DIFF[difficulty].label + ' · ' + bestFor(difficulty).toLocaleString();
+    const rows = [...Object.keys(DIFF), 'mixed'].map(mode =>
+      '<p>' + (DIFF[mode]?.label || 'MIXED') + '<b>' + bestFor(mode).toLocaleString() + '</b></p>');
+    if (legacyBest) rows.push('<p>Previous overall<b>' + legacyBest.toLocaleString() + '</b></p>');
+    document.getElementById('records').innerHTML = rows.join('');
+  }
   setDifficulty(difficulty);
-  let best = 0;
-  try { best = parseInt(saves.getItem('orbit.best') || '0', 10) || 0; } catch (e) {}
   // buffs (planet upgrades) collected this run, and across every run
-  let buffCount = 0, buffsAllTime = 0;
+  let buffsAllTime = 0;
   try { buffsAllTime = parseInt(saves.getItem('orbit.buffs') || '0', 10) || 0; } catch (e) {}
 
   const player = { a: -Math.PI / 2, dir: 1, trail: [] };
@@ -877,16 +909,16 @@
   /* ---------- planet rewards ---------- */
   // Every new planet pays out: a shockwave from the planet sweeps the screen
   // clear, time dips for a beat, the soundtrack changes, and you're handed a
-  // random upgrade from a weighted pool (commons often, rares seldom). Each
+  // scheduled upgrade, shield or score bonus. Each
   // upgrade is one per run (Hull Patch aside, which can repeat) and aimed at
   // what the rising difficulty throws next -- helpful, never run-carrying.
   const ITEMS = [
-    { id: 'patch',  name: 'HULL PATCH',     rarity: 0, weight: 30, repeat: true, desc: '+1 SHIELD, RIGHT NOW' },
-    { id: 'chrono', name: 'CHRONO CORE',    rarity: 1, weight: 15, desc: 'SLOW-MO 5S \u00b7 HOURGLASS 30% SOONER' },
-    { id: 'echo',   name: 'ECHO SHIELD',    rarity: 1, weight: 12, desc: '10 NEAR MISSES = +1 SHIELD' },
-    { id: 'moon',   name: 'GUARDIAN MOON',  rarity: 2, weight: 7,  desc: 'SMASHES 1 ROCK \u00b7 5S RECHARGE' },
-    { id: 'nova',   name: 'NOVA PULSE',     rarity: 2, weight: 7,  desc: 'EVERY 30S: CLEARS NEAR THE PLANET' },
-    { id: 'last',   name: 'LAST STAND',     rarity: 2, weight: 6,  desc: 'SURVIVE 1 FATAL HIT + SLOW-MO' },
+    { id: 'patch',  name: 'HULL PATCH',     rarity: 0, desc: '+1 SHIELD, RIGHT NOW' },
+    { id: 'chrono', name: 'CHRONO CORE',    rarity: 1, desc: 'SLOW-MO 5S \u00b7 HOURGLASS 30% SOONER' },
+    { id: 'echo',   name: 'ECHO SHIELD',    rarity: 1, desc: '10 NEAR MISSES = +1 SHIELD' },
+    { id: 'moon',   name: 'GUARDIAN MOON',  rarity: 2, desc: 'SMASHES 1 ROCK \u00b7 5S RECHARGE' },
+    { id: 'nova',   name: 'NOVA PULSE',     rarity: 2, desc: 'EVERY 30S: CLEARS NEAR THE PLANET' },
+    { id: 'last',   name: 'LAST STAND',     rarity: 2, desc: 'SURVIVE 1 FATAL HIT + SLOW-MO' },
   ];
   // UI colors, one per meaning, so a color always tells you what a thing is:
   //   hazard/damage red, shield cyan, temporary (slow-mo) violet, owned
@@ -909,7 +941,7 @@
   // waits out a new-planet banner.
   let callout = null;
   const calloutQ = [];
-  const CALLOUT_TIME = 1.7;
+  const CALLOUT_TIME = 1.35;
   // key: a newer message with the same key replaces a queued older one
   // (shield counts coalesce to the latest total). Keyed messages are never
   // dropped for age or to make room -- a shield confirmation always shows.
@@ -930,25 +962,28 @@
   // Hull Patch is only offered when there's room for the shield, so a
   // reward is never wasted. Nothing eligible (every one-off owned, shields
   // full) returns null: the caller pays a small score bonus instead.
+  const rewardDuration = () => milestones[planetStage+1] || (planetStage+1)%5===0 ? 3.0 : 1.95;
   const PATCH_BONUS = 250;
-  function rollItem() {
-    const pool = ITEMS.filter((it) => it.repeat ? shields < shieldMax() : !owned[it.id]);
-    if (!pool.length) return null;
-    let r = Math.random() * pool.reduce((sum, it) => sum + it.weight, 0);
-    for (const it of pool) { r -= it.weight; if (r <= 0) return it; }
-    return pool[0];
+  const milestones = {3:'echo', 6:'chrono', 9:'moon', 12:'nova', 15:'last'};
+  function planetReward(number) {
+    const id = milestones[number];
+    if (id && !owned[id]) return ITEMS.find(item => item.id === id);
+    return shields < shieldMax() ? ITEMS[0] : null;
   }
   function grantItem(it) {
     owned[it.id] = (owned[it.id] || 0) + 1;
-    buffCount++;
     if (!devRun) {
       buffsAllTime++;
       try { saves.setItem('orbit.buffs', String(buffsAllTime)); } catch (e) {}
     }
     if (it.id === 'patch') {
       shields = Math.min(shieldMax(), shields + 1);
-      if (state === 'play') { shieldGainFx('SHIELD +1'); }
+      if (state === 'play') {
+        trackGoal('full', Math.floor(100 * shields / shieldMax()));
+        syncHud();
+      }
     }
+    if (it.id === 'chrono') nextSlow *= 0.7;
     if (it.id === 'moon') moon = { a: 0, cd: 0, x: 0, y: 0, intro: 1.6, ping: 0 };
     if (it.id === 'nova') novaT = NOVA_EVERY;
   }
@@ -990,7 +1025,7 @@
     lastSecond = -1;
     pendingClear = false;
     clock.reset();
-    player.a = -Math.PI / 2; player.dir = 1; player.trail.length = 0;
+    player.thrust = 0; player.a = -Math.PI / 2; player.dir = 1; player.trail.length = 0;
     debris = []; sparks = []; parts = []; floats = []; ufos = []; shots = [];
     score = 0; combo = 0; elapsed = 0; sparkCount = 0; nearCount = 0;
     nextDebris = menu ? 1.2 : DIFF[difficulty].initialDelay; nextSpark = 2.2;
@@ -1002,7 +1037,7 @@
     shieldsGot = 0; slowsGot = 0;
     owned = {}; novas = []; reward = null; hitStopT = 0;
     moon = null; echoCount = 0; echoBank = 0; novaT = 0; lastStandUsed = false;
-    buffCount = 0; callout = null; calloutQ.length = 0;
+    callout = null; calloutQ.length = 0;
     nextSlow = SLOW_DIFF[difficulty] * (0.6 + Math.random() * 0.4);
     planetStage = 0;
     boss = null; bossDelay = BOSS_DELAY; land = null; won = false; shipRad = 0;
@@ -1038,8 +1073,8 @@
   function renderDev() {
     try { saves.setItem('orbit.dev', JSON.stringify(dev)); } catch (e) {}
     const onOff = (b, label, on) => { b.textContent = label + ' · ' + (on ? 'ON' : 'OFF'); b.setAttribute('aria-pressed', String(on)); };
-    onOff(devEl.devToggle, 'DEV MODE', dev.on);
-    onOff(devEl.devGod, 'GOD MODE', dev.god);
+    onOff(devEl.devToggle, 'PRACTICE', dev.on);
+    onOff(devEl.devGod, 'INVINCIBLE', dev.god);
     onOff(devEl.devLvl, 'LEVEL SELECT', dev.lvl);
     devEl.devTools.classList.toggle('hidden', !dev.on);
     devEl.lvlPick.classList.toggle('off', !dev.lvl);
@@ -1073,7 +1108,7 @@
       // the skipped planets would have paid out; the next frame does the
       // usual planet-up (banner, one more upgrade, fanfare) for this one
       score = STAGE_THRESH[lv - 1];
-      for (let i = 1; i < lv - 1; i++) { const it = rollItem(); if (it) grantItem(it); }
+      for (let i = 1; i < lv - 1; i++) { const it = planetReward(i+1); if (it) grantItem(it); }
       planetStage = lv - 2;
       if (lv === LAST) bossDelay = 3;
     }
@@ -1115,7 +1150,7 @@
         const desc = it.id === 'last' && lastStandUsed ? 'Used this run' : it.desc;
         return '<p><b>' + it.name + '</b>' + desc + '</p>';
       });
-      document.getElementById('equipment').innerHTML = '<p>Personal best · ' + best.toLocaleString() + '</p>' +
+      document.getElementById('equipment').innerHTML = '<p>Personal best · ' + bestFor(recordMode()).toLocaleString() + '</p>' +
         (details.length ? '<h3>Run upgrades</h3>' + details.join('') : '');
       el.pausePanel.classList.remove('hidden');
       el.pausePanel.scrollTop = 0;
@@ -1345,31 +1380,36 @@
     saveProgress();
     renderAch();
     const s = Math.floor(score);
-    const record = s > best && !devRun;
+    const mode = recordMode();
+    const record = s > bestFor(mode) && !devRun;
     const hint = document.getElementById('lossHint');
     hint.textContent = lossHints[cause] || '';
     hint.classList.toggle('hidden', !hint.textContent);
-    if (record) { best = s; try { saves.setItem('orbit.best', String(best)); } catch (e) {} }
+    if (record) {
+      scores[mode] = s;
+      try { saves.setItem('orbit.scores', JSON.stringify(scores)); } catch (_) {}
+    }
     document.getElementById('againPrompt').disabled = true;
     el.finalScore.textContent = s.toLocaleString();
     el.stTime.textContent = elapsed.toFixed(1) + 's';
     el.stSparks.textContent = sparkCount;
     el.stNear.textContent = nearCount;
-    el.stBest.textContent = best.toLocaleString();
-    el.stMode.textContent = mixed ? 'MIXED' : DIFF[difficulty].label;
-    el.stPlanet.textContent = PLANET_STAGES[planetStage].label;
-    el.stBuffs.textContent = buffCount;
-    el.stBuffsAll.textContent = buffsAllTime.toLocaleString();
+    el.stBest.textContent = bestFor(mode).toLocaleString();
+    document.getElementById('runDetails').open = false;
     document.getElementById('overSum').textContent =
-      el.stMode.textContent + ' · ' + (planetStage + 1) + '/' + LAST + ' ' +
-      PLANET_STAGES[planetStage].label + ' · ' + elapsed.toFixed(1) + 's' + (record ? ' · NEW BEST' : '');
+      mode.toUpperCase() + ' · Planet ' + (planetStage + 1) + ' · ' +
+      PLANET_STAGES[planetStage].label + (record ? ' · NEW BEST' : '');
+    const next = STAGE_THRESH[planetStage + 1];
+    document.getElementById('gap').textContent = next ?
+      Math.max(0,next-s).toLocaleString() + ' pts to Planet ' + (planetStage + 2) :
+      boss?.phase === 'fight' ? Math.ceil(boss.timer) + 's from firing the cannon' : '';
     el.over.classList.toggle('win', won);
-    el.overEyebrow.textContent = (won ? 'MISSION COMPLETE' : 'ORBIT LOST') + (devRun ? ' \u00b7 DEV RUN' : '');
+    el.overEyebrow.textContent = (won ? 'MISSION COMPLETE' : 'ORBIT LOST') + (devRun ? ' · PRACTICE' : '');
     document.getElementById('earnedRun').innerHTML = earnedRun.length ?
       '<h3>Earned this run</h3>' + earnedRun.map(a => '<p>★ ' + a.name + '</p>').join('') : '';
     el.winLine.classList.toggle('hidden', !won);
     renderOverBuffs();
-    el.titleBest.textContent = best.toLocaleString();
+    refreshBests();
     el.overlay.scrollTop = 0;
     el.over.classList.remove('hidden');
     el.over.scrollTop = 0;
@@ -1427,7 +1467,7 @@
     if (achOpen() || paused || e?.isPrimary === false) return;
     if (e?.target?.closest?.('button, .panel') && state === 'play') return;
     if (state === 'play') {
-      player.dir *= -1; sfx.flip();
+      player.dir *= -1; player.thrust = 0.16; sfx.flip();
       player.trail.length = 0;
     } else if (state === 'menu') {
       start();
@@ -1448,6 +1488,7 @@
       // except the play button itself, which Space/Enter should activate
       const focused = document.activeElement;
       const arrow = e.code === 'ArrowLeft' || e.code === 'ArrowRight';
+      if (focused?.closest?.('summary')) return;
       if (focused?.closest?.('button') && !focused.classList.contains('playBtn') &&
           !(arrow && state === 'play' && !paused)) return;
       e.preventDefault(); if (!e.repeat) press(null);
@@ -1479,6 +1520,7 @@
     for (const o of debris) if (o.snag && angGap(a, o.snagA) < SNAG_SPACING) return false;
     d.x = cx + Math.cos(a) * R_ORBIT; d.y = cy + Math.sin(a) * R_ORBIT;
     d.vx = 0; d.vy = 0; d.spin *= 0.3;
+    if (angGap(a,player.a)<0.48 || [shieldPickup,slowPickup,...sparks].some(o => o && angGap(a,o.a)<0.32)) return false;
     d.snag = cfg.life; d.snagA = a;
     d.creep = cfg.creep * (Math.random() < 0.5 ? -1 : 1);
     snagT = cfg.every;
@@ -1494,11 +1536,66 @@
     const cap = (0.22 + 0.78 * Math.min(1, progress / 16)) * (d.speedCap - d.speedBase) / d.speedRamp;
     return devRun && devLevel() > 1 ? cap : Math.min(elapsed, cap);
   }
+  // Forecast a few simple maneuvers before committing a new shot or beam.
+  // Only use threats already on screen. Delaying an attack is preferable
+  // to trapping a pilot between two simultaneous hazards.
+  function routeOpen(candidate, beam, flipAt, horizon) {
+    for (let n = 1; n <= Math.ceil(horizon*25); n++) {
+      const t = n/25, dt = t*timeScale;
+      const a = player.a + player.dir*SPEED*(t-2*Math.max(0,t-flipAt));
+      const x = cx+R_ORBIT*Math.cos(a), y = cy+R_ORBIT*Math.sin(a);
+      if (beam && beam.t+dt >= beam.warn && beam.t+dt <= beam.warn+BEAM_BURN &&
+          angGap(a,beam.a) < beam.w+0.08) return false;
+      for (let i = -1; i < shots.length; i++) {
+        const o = i<0 ? candidate : shots[i];
+        if (o && (o.x+o.vx*dt-x)**2+(o.y+o.vy*dt-y)**2 < (16*u)**2) return false;
+      }
+      for (const d of debris) {
+        if (d.harmless || (d.snag && d.snag < dt)) continue;
+        if (d.snag) {
+          if (angGap(a,d.snagA+d.creep*dt) < (d.r+12*u)/R_ORBIT) return false;
+        } else if ((d.x+d.vx*dt-x)**2+(d.y+d.vy*dt-y)**2 < (1.2*d.r+12*u)**2) return false;
+      }
+    }
+    return true;
+  }
+  function hasExit(shot, beam, horizon) {
+    return [Infinity,0.22,0.38,0.55,0.8,1.1].some(t => routeOpen(shot,beam,t,horizon));
+  }
+  function launchShot(x,y,angle,speed,turret) {
+    const shot = {x,y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,turret};
+    if (!hasExit(shot,boss?.beam,1.05)) return false;
+    shots.push(shot);
+    sfx.ufoFire();
+    return true;
+  }
+  function pickupAngle() {
+    const start = Math.random()*Math.PI*2;
+    for (let i=0;i<10;i++) {
+      const a = start+i*2.4;
+      if (boss?.beam && angGap(a,boss.beam.a)<boss.beam.w+0.25) continue;
+      if (debris.some(d => d.snag && angGap(a,d.snagA)<0.44)) continue;
+      if (sparks.some(s => angGap(a,s.a)<0.24)) continue;
+      if (shieldPickup && angGap(a,shieldPickup.a)<0.24) continue;
+      if (slowPickup && angGap(a,slowPickup.a)<0.24) continue;
+      return a;
+    }
+    return start;
+  }
   function spawnDebris(harmless) {
     const a = Math.random() * Math.PI * 2;
     const d0 = DIFF[difficulty];
     const speed = (harmless ? 70 : Math.min(d0.speedCap, d0.speedBase + pressureTime() * d0.speedRamp)) * u;
     const r = (8 + Math.random() * 7) * u;
+    if (!harmless) {
+      const eta = (spawnR-R_ORBIT)/speed;
+      for (const other of debris) {
+        if (other.snag || other.harmless) continue;
+        const dx=other.x-cx, dy=other.y-cy;
+        const otherETA=(Math.hypot(dx,dy)-R_ORBIT)/Math.hypot(other.vx,other.vy);
+        if (Math.abs(eta-otherETA)<0.24 && angGap(a,Math.atan2(dy,dx))<0.85) return;
+      }
+    }
     const verts = [];
     const n = 6 + Math.floor(Math.random() * 3);
     for (let i = 0; i < n; i++) verts.push(0.7 + Math.random() * 0.5);
@@ -1510,12 +1607,13 @@
     });
   }
   function spawnSpark() {
-    sparks.push({ a: Math.random() * Math.PI * 2, life: 7, t: 0 });
+    sparks.push({ a: pickupAngle(), life: 7, t: 0 });
   }
   function spawnUFO(life) {
     const uc = UFO_DIFF[difficulty];
-    const a = Math.random() * Math.PI * 2;
+    let a = Math.random() * Math.PI * 2;
     const hoverR = Math.min(W, H) * (0.30 + Math.random() * 0.14);
+    for (let i=0;i<8 && (angGap(a,player.a)<0.5 || ufos.some(o => angGap(a,o.a)<0.36));i++) a+=2.4;
     ufos.push({
       a, hoverR, spin: (Math.random() < 0.5 ? -1 : 1) * (0.12 + Math.random() * 0.18),
       x: cx + Math.cos(a) * hoverR, y: cy + Math.sin(a) * hoverR,
@@ -1598,8 +1696,8 @@
   /* ---------- the mothership ---------- */
   // angle from a to b, wrapped to -PI..PI
   const angDiff = (a, b) => ((b - a) % 6.2832 + 9.4248) % 6.2832 - 3.1416;
-  const bossRX = () => Math.min(W * 0.4, 190 * u);
-  const bossY = () => Math.max(cy - R_ORBIT - 30 * u - bossRX() * 0.36, 96 + bossRX() * 0.42);
+  const bossRX = () => Math.min(W * 0.4, 190 * u, (H/2-R_ORBIT-12*u)*1.08);
+  const bossY = () => cy - R_ORBIT - (H < 500 ? 19 : 32)*u - bossRX()*0.37;
   const randIn = (r) => r[0] + Math.random() * (r[1] - r[0]);
   // the four turrets along the hull's underside, as fractions of its width
   const TURRETS = [-0.72, -0.26, 0.26, 0.72];
@@ -1612,7 +1710,7 @@
     const bc = BOSS_DIFF[difficulty];
     boss = {
       phase: 'arrive', t: 0, x: cx, y: -200 * u,
-      timer: bc.time, angry: false, hitT: 0,
+      phaseNo:1, volley:0, timer: bc.time, angry: false, hitT: 0,
       turrets: TURRETS.map((_, i) => ({ fireT: 1 + i * 0.7, charging: false, chargeT: 0 })),
       beam: null, nextBeam: bc.beamEvery[0],
     };
@@ -1641,47 +1739,53 @@
       if (state !== 'play') return;
       // the countdown runs in real time: slow-mo slows the mothership, not the cannon
       boss.timer -= rdt;
-      if (!boss.angry && boss.timer <= bc.time / 2) {
-        boss.angry = true;
-        float(cx, boss.y + bossRX() * 0.5, 'MOTHERSHIP ENRAGED', '#FF4D5E');
-        sfx.bossSiren();
-      }
+      const charge = 1 - boss.timer/bc.time;
+      boss.phaseNo = charge < 0.3 ? 1 : charge < 0.7 ? 2 : 3;
+      boss.angry = boss.phaseNo === 3;
+      boss.volley = Math.max(0, boss.volley-dt);
       if (boss.timer <= 0) { fireCannon(); return; }
-      const rate = boss.angry ? ENRAGE : 1;
+      const rate = boss.angry ? ENRAGE : boss.phaseNo === 1 ? 1.2 : 1;
 
       // turrets: charge, then fire an aimed shot, just like a UFO
       const uc = UFO_DIFF[difficulty];
       const spd = uc.shotSpeed * u;
       boss.turrets.forEach((tu, i) => {
+        tu.kick = Math.max(0,(tu.kick||0)-dt);
         if (tu.charging) {
           tu.chargeT += dt;
-          if (tu.chargeT >= ufoChargeTime()) {
+          if (tu.chargeT >= tu.duration) {
             const tp = turretPos(i);
             const ang = Math.atan2(ppy - tp.y, ppx - tp.x);
-            shots.push({ turret: true, x: tp.x, y: tp.y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd });
-            sfx.ufoFire();
+            if (!launchShot(tp.x,tp.y,ang,spd,true)) { tu.charging = false; tu.fireT = 0.4; return; }
+            tu.kick = 0.15;
             tu.charging = false;
             tu.fireT = randIn(bc.fireEvery) * rate * TURRETS.length / 2;
           }
         } else {
           tu.fireT -= dt;
-          if (tu.fireT <= 0) { tu.charging = true; tu.chargeT = 0; }
+          if (tu.fireT <= 0 && !boss.beam && boss.volley <= 0 && shots.length < 4) {
+            tu.charging = true; tu.chargeT = 0; tu.duration = ufoChargeTime();
+            boss.volley = (boss.phaseNo===1 ? 0.95 : 0.68)*rate;
+          }
         }
       });
 
       // beam: paint an arc where you'll be if you don't flip, then burn it
       if (!boss.beam) {
-        boss.nextBeam -= dt;
-        if (boss.nextBeam <= 0) {
+        if (boss.phaseNo>1) boss.nextBeam -= dt;
+        if (boss.nextBeam <= 0 && !boss.turrets.some(tu=>tu.charging)) {
           const ahead = SPEED * (bc.warn + BEAM_BURN * 0.4);
-          boss.beam = { a: player.a + player.dir * ahead + (Math.random() - 0.5) * 0.3,
+          const beam = { warn:bc.warn, a: player.a + player.dir * ahead + (Math.random() - 0.5) * 0.3,
             w: bc.arc * (boss.angry ? 1.15 : 1), t: 0, fired: false };
-          sfx.beamWarn();
+          if (timeScale>0.94 && hasExit(null,beam,bc.warn+BEAM_BURN)) {
+            boss.beam = beam;
+            sfx.beamWarn();
+          } else boss.nextBeam = 0.25;
         }
       } else {
         const b = boss.beam;
         b.t += dt;
-        if (!b.fired && b.t >= bc.warn) {
+        if (!b.fired && b.t >= b.warn) {
           b.fired = true;
           sfx.beamFire();
           shake = Math.max(shake, REDUCE ? 0 : 6 * u);
@@ -1692,7 +1796,7 @@
           if (res === 'dead') return 'dead';
           if (res === 'absorbed') b.hit = true;
         }
-        if (b.t >= bc.warn + BEAM_BURN) {
+        if (b.t >= b.warn + BEAM_BURN) {
           boss.beam = null;
           boss.nextBeam = randIn(bc.beamEvery) * rate;
         }
@@ -1734,7 +1838,7 @@
         sfx.victory();
         const bonus = BOSS_BONUS + shields * SHIELD_BONUS;
         score += bonus;
-        float(cx, boss.y, 'MOTHERSHIP DOWN  +' + bonus.toLocaleString(), UI.score);
+        float(cx, boss.y, '+' + bonus.toLocaleString(), UI.score);
       }
       if (lt >= LASER_END) startLanding();
     }
@@ -1814,7 +1918,7 @@
     slowVis += ((slowT > 0 ? 1 : 0) - slowVis) * Math.min(1, rdt * (slowT > 0 ? 3 : 8));
     graceT = Math.max(0, graceT - rdt);
     shieldHitT = Math.max(0, shieldHitT - rdt);
-    if (playing) { elapsed += rdt; }
+    if (playing) { elapsed += rdt; player.thrust = Math.max(0,player.thrust-rdt); }
     if (playing) { musicTick(); if (!devRun && Math.floor(elapsed + 1e-8) !== lastSecond) checkAch(); }
 
     const spx = px(), spy = py(), sa0 = player.a;
@@ -1924,7 +2028,7 @@
           trackGoal('close', nearCount);
           echoNearMiss();
           shake = Math.max(shake, REDUCE ? 0 : 4 * u);
-          float(ppx, ppy - 22 * u, '+5', '#A8CBE6');
+          if (!reward && !boss && !opts.calm) float(ppx, ppy - 22 * u, '+5', '#A8CBE6');
           sfx.near();
         }
       }
@@ -1946,7 +2050,7 @@
     for (const uu of ufos) if (uu.charging) charging++;
     for (let i = ufos.length - 1; i >= 0; i--) {
       const uu = ufos[i];
-      uu.age += dt;
+      uu.age += dt; uu.kick = Math.max(0,(uu.kick||0)-dt);
       uu.a += uu.spin * dt;
       const ux0 = uu.x, uy0 = uu.y;
       uu.x = cx + Math.cos(uu.a) * uu.hoverR;
@@ -1963,16 +2067,13 @@
         const uc = UFO_DIFF[difficulty];
         if (uu.charging) {
           uu.chargeT += dt;
-          if (uu.chargeT >= ufoChargeTime()) {
+          if (uu.chargeT >= uu.duration) {
             const ang = Math.atan2(ppy - uu.y, ppx - uu.x);
-            shots.push({
-              x: uu.x, y: uu.y,
-              vx: Math.cos(ang) * uc.shotSpeed * u,
-              vy: Math.sin(ang) * uc.shotSpeed * u,
-            });
-            sfx.ufoFire();
-            uu.charging = false;
-            uu.fireTimer = (uc.fireEvery[0] + Math.random() * (uc.fireEvery[1] - uc.fireEvery[0]));
+            if (launchShot(uu.x,uu.y,ang,uc.shotSpeed*u,false)) {
+              uu.kick = 0.14;
+              uu.charging = false;
+              uu.fireTimer = randIn(uc.fireEvery);
+            } else uu.chargeT = 0;
           }
         } else {
           uu.fireTimer -= dt;
@@ -1980,7 +2081,7 @@
             // the fire budget: only start charging if the global gap has
             // passed and there's room in the air -- otherwise wait a beat
             if (ufoGapT <= 0 && shots.length + charging < plan.inFlight) {
-              uu.charging = true; uu.chargeT = 0; charging++;
+              uu.charging = true; uu.chargeT = 0; uu.duration = ufoChargeTime(); charging++;
               ufoGapT = 1 / plan.rateCap;
             } else {
               uu.fireTimer = 0.15 + Math.random() * 0.3;
@@ -2017,7 +2118,7 @@
       // losing a layer never makes a replacement appear instantly
       if (shields < shieldMax()) nextShield -= dt;
       if (nextShield <= 0 && !shieldPickup && shields < shieldMax()) {
-        shieldPickup = { a: Math.random() * Math.PI * 2, life: 8 };
+        shieldPickup = { a: pickupAngle(), life: 8 };
         nextShield = SHIELD_DIFF[difficulty] * (0.7 + Math.random() * 0.6);
       }
       if (shieldPickup && shields >= shieldMax()) {
@@ -2048,7 +2149,7 @@
     if (playing) {
       if (slowT <= 0) nextSlow -= dt;
       if (nextSlow <= 0 && !slowPickup && slowT <= 0) {
-        slowPickup = { a: Math.random() * Math.PI * 2, life: 8 };
+        slowPickup = { a: pickupAngle(), life: 8 };
         nextSlow = SLOW_DIFF[difficulty] * (0.7 + Math.random() * 0.6) * (has('chrono') ? 0.7 : 1);
       }
       if (slowPickup) {
@@ -2134,14 +2235,13 @@
         // a new planet already gives a breather (nearby space cleared, time
         // dipped), so no slow-mo hourglass for a while after it
         nextSlow = Math.max(nextSlow, SLOW_AFTER_PLANET);
-        const it = rollItem();
+        const it = planetReward(planetStage+1);
         if (it) {
           grantItem(it);
           reward = { t: 0, ps, it, desc: it.desc };
         } else {
           // nothing left that would help: a modest score bonus, not a dud
           score += PATCH_BONUS;
-          float(ppx, ppy - 40 * u, '+' + PATCH_BONUS, UI.score);
           reward = { t: 0, ps, bonus: true, it: {name: 'FULL LOADOUT', rarity: 0}, desc: 'SHIELDS FULL \u00b7 +' + PATCH_BONUS + ' SCORE' };
         }
         sfx.reward(reward.it.rarity);
@@ -2185,7 +2285,7 @@
         novas.splice(n, 1);
       }
     }
-    if (reward) { reward.t += rdt; if (reward.t > 3.6) reward = null; }
+    if (reward) { reward.t += rdt; if (reward.t > rewardDuration()) reward = null; }
     if (callout) { callout.t += rdt; if (callout.t > CALLOUT_TIME) callout = null; }
     for (const q of calloutQ) q.queued += rdt;
     for (let i = calloutQ.length - 1; i >= 0; i--) if (!calloutQ[i].key && calloutQ[i].queued > 3) calloutQ.splice(i, 1);   // stale: drop it
@@ -2220,7 +2320,7 @@
           const d = debris[i];
           if (Math.hypot(d.x - moon.x, d.y - moon.y) < d.r + 6 * u) {
             burst(d.x, d.y, REDUCE ? 6 : 24, '#E8EBFF', 170 * u);
-            float(d.x, d.y - 14 * u, 'SMASH', '#E8EBFF');
+            fx.explode(d.x,d.y,26*u,'#a8cbe6');
             shake = Math.max(shake, REDUCE ? 0 : 4 * u);
             debris.splice(i, 1);
             moon.cd = MOON_COOLDOWN;
@@ -2253,8 +2353,8 @@
     const fraction = final ? (boss ? 1 - boss.timer / BOSS_DIFF[difficulty].time : (land ? 1 : 0))
       : travel / (thresholds[planetStage + 1] - thresholds[planetStage]);
     const pct = Math.max(0, Math.min(100, Math.floor(100 * fraction)));
-    const number = final ? 'Planet ' + LAST : 'P' + (planetStage + 1) + ' · Next ' + thresholds[planetStage + 1].toLocaleString();
-    const name = final && boss ? 'CANNON' : PLANET_STAGES[planetStage].label;
+    const number = final ? (boss && H<500 ? 'Cannon ' + Math.ceil(Math.max(0,boss.timer)) + 's' : 'Planet ' + LAST) : 'P' + (planetStage + 1) + ' · Next ' + thresholds[planetStage + 1].toLocaleString();
+    const name = final && boss ? 'CANNON ' + Math.ceil(Math.max(0,boss.timer)) + 's' : PLANET_STAGES[planetStage].label;
     if (el.world.textContent !== number || el.worldName.textContent !== name) {
       el.world.textContent = number;
       el.worldName.textContent = name;
@@ -2279,48 +2379,83 @@
   }
 
   /* ---------- draw ---------- */
-  // Ambient backdrop, tiered by difficulty (BG_DIFF). Drawn instead of the
-  // flat void fill on every tier now, not just EXTREME. Debris/ship colors
-  // are untouched -- only the backdrop's intensity changes -- and a dark
-  // vignette keeps the play area around the orbit legible at every tier, so
-  // the extra visual noise mostly bites at the screen edges, where debris
-  // is still far out and there's time to react.
-  function drawBackground(t) {
-    const cfg = BG_DIFF[difficulty];
-    const tt = REDUCE ? 0 : t; // fully static (but still colorful) when reduced motion is on
-    ctx.fillStyle = '#070A14';
-    ctx.fillRect(0, 0, W, H);
-
-    ctx.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < cfg.blobs; i++) {
-      const b = psyBlobs[i];
-      const x = W / 2 + Math.sin(tt * b.freqX * cfg.driftMul + b.phaseX) * W * b.ampXr;
-      const y = H / 2 + Math.cos(tt * b.freqY * cfg.driftMul + b.phaseY) * H * b.ampYr;
-      const hue = (b.hueBase + tt * b.hueSpeed * cfg.hueSpeedMul) % 360;
-      const r = Math.min(W, H) * b.radiusR * cfg.radiusMul;
-      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-      g.addColorStop(0, 'hsla(' + hue.toFixed(1) + ',' + cfg.sat + '%,' + cfg.lightIn + '%,' + cfg.alpha + ')');
-      g.addColorStop(1, 'hsla(' + hue.toFixed(1) + ',' + cfg.sat + '%,' + cfg.lightOut + '%,0)');
-      ctx.fillStyle = g;
-      ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill();
+  // Keep luminous scenery out near the edges, away from the orbit.
+  function atmosphere(mode, t) {
+    const palette = BG_DIFF[mode].colors;
+    const chapter = Math.floor((planetStage + 1)/5);
+    const size = Math.min(W,H);
+    const drift = REDUCE ? 0 : Math.sin(0.035*t)*0.04;
+    ctx.save();
+    ctx.fillStyle = '#050914'; ctx.fillRect(0,0,W,H);
+    ctx.globalAlpha *= opts.contrast ? 0.38 : 0.85;
+    for (let i=0;i<3;i++) {
+      const x = W*([0.15,0.9,0.25][i]+drift);
+      const y = H*([0.12,0.81,0.52][i]+0.018*chapter);
+      const r = size*(0.60+chapter*0.04);
+      const g = ctx.createRadialGradient(x,y,0,x,y,r);
+      g.addColorStop(0,palette[i]); g.addColorStop(1,palette[i]+'00');
+      ctx.fillStyle = g; ctx.fillRect(x-r,y-r,2*r,2*r);
     }
-    ctx.globalCompositeOperation = 'source-over';
-
-    OrbitLight.sky(ctx, W, H);
-    const vg = ctx.createRadialGradient(cx, cy, R_ORBIT * 0.25, cx, cy, R_ORBIT * 2.4);
-    vg.addColorStop(0, 'rgba(7,10,20,' + cfg.vigIn + ')');
-    vg.addColorStop(0.7, 'rgba(7,10,20,' + cfg.vigMid + ')');
-    vg.addColorStop(1, 'rgba(7,10,20,0)');
-    ctx.fillStyle = vg;
-    ctx.fillRect(0, 0, W, H);
+    OrbitLight.sky(ctx,W,H);
+    // Place the landmark in a corner even on landscape displays.
+    ctx.translate(W*(0.82+drift),H*(0.17+chapter*0.012));
+    ctx.rotate(-0.27);
+    const r = size*(0.077+chapter*0.005);
+    if (mode==='extreme' || mode==='hard') {
+      const hole = mode==='extreme';
+      const glow = ctx.createRadialGradient(0,0,0,0,0,r*3.4);
+      glow.addColorStop(0,hole?'#e0c6ff':'#fff8c1');
+      glow.addColorStop(0.29,hole?'#9665ed':'#ff9a40');
+      glow.addColorStop(0.35,hole?'#5c30bd':'#e44812');
+      glow.addColorStop(1,hole?'#28105200':'#5d121000');
+      ctx.fillStyle = glow; ctx.fillRect(-4*r,-4*r,8*r,8*r);
+      ctx.fillStyle = hole?'#03020a':'#8a3017';
+      ctx.beginPath(); ctx.arc(0,0,r,0,Math.PI*2); ctx.fill();
+      for (let j=0;j<7;j++) {
+        ctx.strokeStyle = hole ? (j===0?'#f3deff':'#b889ff85') : '#ffb44a77';
+        ctx.lineWidth = j===0 ? 1.5 : 0.7;
+        ctx.beginPath();
+        if (hole) ctx.ellipse(0,0,r*(2.45+j*0.14),r*(0.18+j*0.034),0,0,Math.PI);
+        else ctx.arc(0,0,r*(1+j*0.047),j*1.85+t*0.04,j*1.85+t*0.04+1.5);
+        ctx.stroke();
+      }
+    } else {
+      for(let j=0;j<3+chapter;j++) {
+        const x=r*Math.sin(12.3*j)*2.6,y=r*Math.cos(7.2*j)*1.6;
+        const g=ctx.createRadialGradient(x,y,0,x,y,r);
+        g.addColorStop(0,'#efffff'); g.addColorStop(0.09,mode==='easy'?'#77bbff85':'#8affedab');
+        g.addColorStop(1,'#779aff00'); ctx.fillStyle=g;
+        ctx.fillRect(x-r,y-r,2*r,2*r);
+      }
+    }
+    ctx.restore();
   }
-
+  function drawBackground(t) {
+    if (skyMode!==difficulty) { oldSky=skyMode; skyMode=difficulty; skyStart=t; }
+    const fade=REDUCE ? 1 : Math.min(1,(t-skyStart)/0.85);
+    if (oldSky && fade<1) atmosphere(oldSky,t);
+    ctx.save();
+    if (oldSky) ctx.globalAlpha=fade;
+    atmosphere(skyMode,REDUCE ? 0 : t);
+    ctx.restore();
+    const vg=ctx.createRadialGradient(cx,cy,R_ORBIT*0.72,cx,cy,R_ORBIT*2.15);
+    vg.addColorStop(0,'#050916e6'); vg.addColorStop(1,'#05091600');
+    ctx.fillStyle=vg; ctx.fillRect(0,0,W,H);
+  }
+  function warning(d) {
+    const speed = Math.hypot(d.vx,d.vy);
+    if (d.harmless || d.snag || !speed) return 0;
+    const gap = Math.hypot(d.x-cx,d.y-cy)-R_ORBIT;
+    const clearance = 1.2*d.r + SHIP;
+    if (gap < -clearance) return 0;
+    return Math.max(0,1-Math.max(0,gap-clearance)/(speed*BG_DIFF[difficulty].warn));
+  }
   function draw(now) {
     ctx.setTransform(Math.min(window.devicePixelRatio || 1, 2), 0, 0, Math.min(window.devicePixelRatio || 1, 2), 0, 0);
     const t = now / 1000;
     drawBackground(t);
 
-    if (shake > 0.4) {
+    if (!REDUCE && shake > 0.4) {
       ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
     }
     // the landing cutscene: the camera zooms in on the top of the planet
@@ -2332,12 +2467,12 @@
     }
 
     // starfield, slow rotation about the planet
-    const drift = t * 0.012;
+    const drift = REDUCE ? 0 : t * 0.012;
     for (let i = 0; i < stars.length; i++) {
       const s = stars[i];
       const a = s.a + drift * (0.4 + s.d / spawnR);
       const x = cx + Math.cos(a) * s.d, y = cy + Math.sin(a) * s.d;
-      const tw = 0.35 + 0.4 * (0.5 + 0.5 * Math.sin(t * 1.7 + s.t * 12));
+      const tw = REDUCE ? 0.48 : 0.35 + 0.4 * (0.5 + 0.5 * Math.sin(t * 1.7 + s.t * 12));
       ctx.fillStyle = 'rgba(168,203,230,' + tw.toFixed(3) + ')';
       ctx.fillRect(x, y, s.r, s.r);
     }
@@ -2351,21 +2486,17 @@
     ctx.beginPath(); ctx.arc(cx, cy, R_ORBIT - 9 * u, 0, 6.2832); ctx.stroke();
     ctx.setLineDash([]);
 
-    // impact telegraphs on the ring
+    // Each marker fills from its center as the leading edge approaches.
     for (const d of debris) {
-      const dist = Math.hypot(d.x - cx, d.y - cy);
-      const gap = dist - R_ORBIT;
-      if (gap < 0 || gap > 200 * u) continue;
-      const a = Math.atan2(d.y - cy, d.x - cx);
-      const k = 1 - gap / (200 * u);
-      const w = 0.10 + 0.06 * k;
-      ctx.lineWidth = 3 * u;
-      ctx.strokeStyle = d.harmless
-        ? 'rgba(168,203,230,' + (k * 0.3).toFixed(3) + ')'
-        : (k > 0.62
-          ? 'rgba(255,77,94,' + (k * 0.95).toFixed(3) + ')'
-          : 'rgba(168,203,230,' + (k * 0.5).toFixed(3) + ')');
-      ctx.beginPath(); ctx.arc(cx, cy, R_ORBIT, a - w, a + w); ctx.stroke();
+      const k=warning(d);
+      if (!k) continue;
+      const a=Math.atan2(d.y-cy,d.x-cx), w=(SHIP+1.2*d.r)/R_ORBIT;
+      ctx.strokeStyle=opts.contrast?'#fff':'#ff987aaa';
+      ctx.lineWidth=Math.max(1,2*u);
+      ctx.beginPath(); ctx.arc(cx,cy,R_ORBIT,a-w,a+w); ctx.stroke();
+      ctx.lineWidth=Math.max(2,(opts.contrast?7:5)*u);
+      ctx.strokeStyle=opts.contrast?'#ffff60':'#ff465b';
+      ctx.beginPath(); ctx.arc(cx,cy,R_ORBIT,a-w*k,a+w*k); ctx.stroke();
     }
 
     // mothership beam: a blinking dashed warning arc, then the burn
@@ -2373,11 +2504,11 @@
       const b = boss.beam, bc = BOSS_DIFF[difficulty];
       ctx.save();
       if (!b.fired) {
-        const k = b.t / bc.warn;
-        ctx.globalAlpha = (0.45 + 0.55 * k) * (Math.floor(t * (6 + k * 10)) % 2 ? 1 : 0.55);
+        const k = b.t / b.warn;
+        ctx.globalAlpha = 0.65 + 0.35*k;
         ctx.strokeStyle = '#FF4D5E';
         ctx.lineWidth = (4 + 4 * k) * u;
-        ctx.setLineDash([6 * u, 5 * u]);
+        ctx.setLineDash([6*u, (7-5*k)*u]);
         ctx.beginPath(); ctx.arc(cx, cy, R_ORBIT, b.a - b.w, b.a + b.w); ctx.stroke();
         ctx.setLineDash([]);
         // aim lines from the hull to the ends of the arc
@@ -2389,7 +2520,7 @@
         }
       } else {
         // a burning wedge from the hull onto the orbit
-        const f = 1 - (b.t - bc.warn) / BEAM_BURN;
+        const f = 1 - (b.t - b.warn) / BEAM_BURN;
         ctx.globalAlpha = 0.35 + 0.4 * f;
         ctx.fillStyle = '#FF4D5E';
         ctx.beginPath(); ctx.moveTo(boss.x, boss.y);
@@ -2455,22 +2586,7 @@
       ctx.fill();
     }
 
-    // the planet cannon: a gold glow that builds as the countdown runs down
-    if (boss && boss.phase !== 'arrive') {
-      const bc = BOSS_DIFF[difficulty];
-      const k = boss.phase === 'fight' ? 1 - boss.timer / bc.time : 1;
-      const pulse = 0.75 + 0.25 * Math.sin(t * (4 + k * 10));
-      ctx.save();
-      ctx.globalAlpha = (0.25 + 0.6 * k) * pulse;
-      ctx.strokeStyle = '#FFD24C';
-      ctx.shadowColor = '#FFD24C'; ctx.shadowBlur = 20 * u * k;
-      ctx.lineWidth = (2 + 3 * k) * u;
-      ctx.beginPath();
-      ctx.arc(cx, cy, R_PLANET + 7 * u, -Math.PI / 2, -Math.PI / 2 + 6.2832 * k);
-      ctx.stroke();
-      ctx.restore();
-    }
-
+    // The HUD owns the cannon meter. Keep the orbit clear for warnings.
     // sparks
     for (const s of sparks) {
       const sx = cx + Math.cos(s.a) * R_ORBIT, sy = cy + Math.sin(s.a) * R_ORBIT;
@@ -2528,7 +2644,9 @@
     for (const d of debris) {
       const len = Math.hypot(d.vx, d.vy);
       if (len > 0) {   // a snagged rock isn't moving, so it has no streak
-        ctx.strokeStyle = 'rgba(92,124,153,.35)';
+        const tail=ctx.createLinearGradient(d.x,d.y,d.x-d.vx/len*d.r*4.5,d.y-d.vy/len*d.r*4.5);
+        tail.addColorStop(0,'#b6d7fa80'); tail.addColorStop(1,'#678dba00');
+        ctx.strokeStyle = tail;
         ctx.lineWidth = d.r * 0.5;
         ctx.beginPath();
         ctx.moveTo(d.x, d.y);
@@ -2566,8 +2684,14 @@
         stone.addColorStop(0.9,'#8197af');
         stone.addColorStop(1,'#cadceb');
         ctx.fillStyle = stone; ctx.fill();
-        ctx.strokeStyle = '#A8CBE6'; ctx.lineWidth = 1.4; ctx.stroke();
+        ctx.strokeStyle = opts.contrast ? '#ffffff' : '#A8CBE6'; ctx.lineWidth = opts.contrast ? 2 : 1.2; ctx.stroke();
         ctx.save(); ctx.clip();
+        const pit = d.r*0.24;
+        ctx.fillStyle='#dce9ff70';
+        ctx.beginPath(); ctx.arc(-pit+dx*0.08,pit+dy*0.08,pit*1.12,0,6.284); ctx.fill();
+        ctx.fillStyle='#14243c';
+        ctx.beginPath(); ctx.arc(-pit,pit,pit,0,6.284); ctx.fill();
+        ctx.beginPath(); ctx.arc(pit*1.5,-pit,pit*0.65,0,6.284); ctx.fill();
         ctx.fillStyle = '#0a163754';
         ctx.beginPath();
         ctx.moveTo(-d.r*1.2, -d.r*0.65);
@@ -2577,49 +2701,51 @@
         ctx.fill();
         ctx.restore();
       }
+      if (snagged) {
+        ctx.strokeStyle=dying || opts.contrast?'#fff9a7':'#ff9871';
+        ctx.lineWidth=Math.max(1,1.8*u);
+        ctx.beginPath(); ctx.moveTo(-d.r*0.65,-d.r*0.5); ctx.lineTo(0,0);
+        ctx.lineTo(-d.r*0.28,d.r*0.16); ctx.lineTo(d.r*0.55,d.r*0.62); ctx.stroke();
+      }
       ctx.restore();
+      if (snagged && d.creep) {
+        ctx.save(); ctx.translate(d.x,d.y); ctx.rotate(d.snagA+Math.sign(d.creep)*Math.PI/2);
+        ctx.strokeStyle='#ffba8b'; ctx.lineWidth=2*u;
+        ctx.beginPath(); ctx.moveTo(d.r+4*u,-5*u); ctx.lineTo(d.r+9*u,0); ctx.lineTo(d.r+4*u,5*u); ctx.stroke(); ctx.restore();
+      }
     }
 
     // UFOs
     for (const uu of ufos) {
-      const bobY = Math.sin(uu.bob) * 2 * u;
+      const aim=Math.atan2(py()-uu.y,px()-uu.x);
+      const k=uu.charging ? Math.min(1,uu.chargeT/uu.duration) : 0;
+      const color=k ? '#ffb365' : opts.contrast?'#ffffff':'#8bfddd';
       ctx.save();
-      ctx.translate(uu.x, uu.y + bobY);
-      const rx = 15 * u, ry = 5.5 * u;
-      const glowColor = uu.charging ? '#FFE2B0' : '#7CFFC2';
-      ctx.beginPath();
-      ctx.ellipse(0, 0, rx, ry, 0, 0, 6.2832);
-      ctx.fillStyle = OrbitLight.hull(ctx, ry);
-      ctx.fill();
-      ctx.strokeStyle = glowColor;
-      ctx.lineWidth = 1.4 * u;
-      ctx.stroke();
-
-      const domeGrad = ctx.createRadialGradient(-rx * 0.15, -ry * 1.6, 1, 0, -ry * 0.8, rx * 0.6);
-      domeGrad.addColorStop(0, '#E4FFF1');
-      domeGrad.addColorStop(1, '#4FCB94');
-      ctx.beginPath();
-      ctx.ellipse(0, -ry * 0.75, rx * 0.5, ry * 1.1, 0, Math.PI, 0);
-      ctx.fillStyle = domeGrad;
-      ctx.fill();
-
-      for (let i = 0; i < 5; i++) {
-        const a = (i / 5) * 6.2832 + uu.bob * 0.4;
-        const lx = Math.cos(a) * rx * 0.8, ly = Math.sin(a) * ry * 0.8;
-        const glow = 0.5 + 0.5 * Math.sin(uu.bob * 3 + i);
-        ctx.globalAlpha = glow;
-        ctx.fillStyle = glowColor;
-        ctx.beginPath(); ctx.arc(lx, ly, 1.6 * u, 0, 6.2832); ctx.fill();
+      if (!REDUCE && uu.age<0.42) {
+        ctx.strokeStyle='#92ffeb'; ctx.globalAlpha=1-uu.age/0.42;
+        ctx.beginPath(); ctx.ellipse(uu.x,uu.y,(40-42*uu.age)*u,9*u,0,0,6.284); ctx.stroke();
+        ctx.globalAlpha=1;
       }
-      ctx.globalAlpha = 1;
-
-      if (uu.charging) {
-        const k = Math.min(1, uu.chargeT / (ufoChargeTime() || 0.5));
-        ctx.shadowColor = '#FFE2B0'; ctx.shadowBlur = 18 * u * k;
-        ctx.beginPath(); ctx.arc(0, ry * 0.5, 2.4 * u * (0.4 + k * 0.6), 0, 6.2832);
-        ctx.fillStyle = '#FFE2B0';
-        ctx.fill();
-        ctx.shadowBlur = 0;
+      ctx.translate(uu.x,uu.y);
+      ctx.scale(u,u);
+      ctx.rotate(REDUCE?0:Math.sin(uu.bob)*0.14);
+      ctx.fillStyle=OrbitLight.hull(ctx,6);
+      ctx.strokeStyle=color; ctx.lineWidth=1.4;
+      ctx.beginPath(); ctx.moveTo(-16,0); ctx.lineTo(-9,-5); ctx.lineTo(9,-5);
+      ctx.lineTo(16,0); ctx.lineTo(10,5); ctx.lineTo(-10,5); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle='#96f6dd'; ctx.beginPath(); ctx.ellipse(0,-5,7,5,0,Math.PI,2*Math.PI); ctx.fill();
+      ctx.fillStyle='#0a2033'; ctx.fillRect(-11,-1.8,22,3.6);
+      ctx.fillStyle=color;
+      for(let j=-2;j<=2;j++) ctx.fillRect(j*4.5-1,-1,2,2);
+      ctx.restore();
+      ctx.save(); ctx.translate(uu.x,uu.y); ctx.rotate(aim); ctx.scale(u,u);
+      const recoil=REDUCE?0:4*(uu.kick||0)/0.14;
+      ctx.fillStyle='#122435'; ctx.strokeStyle=color; ctx.lineWidth=1.5;
+      ctx.fillRect(5-recoil,-2.8,10,5.6); ctx.strokeRect(5-recoil,-2.8,10,5.6);
+      if(k) {
+        ctx.lineWidth=2.8; ctx.strokeStyle='#ff8954';
+        ctx.beginPath(); ctx.arc(0,0,20,-Math.PI/2,6.283*k-Math.PI/2); ctx.stroke();
+        ctx.fillStyle='#fff2c3'; ctx.beginPath(); ctx.arc(16,0,2+3*k,0,6.284); ctx.fill();
       }
       ctx.restore();
     }
@@ -2633,12 +2759,13 @@
       ctx.save();
       ctx.shadowColor = '#FF4D5E'; ctx.shadowBlur = 10 * u;
       ctx.strokeStyle = '#FF4D5E';
-      ctx.lineWidth = 2.4 * u;
+      ctx.lineWidth = (opts.contrast?6:4) * u;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(s.x - ux * 7 * u, s.y - uy * 7 * u);
       ctx.lineTo(s.x + ux * 3 * u, s.y + uy * 3 * u);
       ctx.stroke();
+      ctx.fillStyle='#fff7d4'; ctx.beginPath(); ctx.arc(s.x,s.y,2.4*u,0,6.284); ctx.fill();
       ctx.restore();
     }
 
@@ -2664,7 +2791,7 @@
       ctx.save();
       ctx.translate(ppx, ppy);
       // one ring per shield layer; blink during the post-hit grace window
-      if (shields > 0 && !(graceT > 0 && Math.floor(t * 16) % 2)) {
+      if (shields > 0 && !(!REDUCE && graceT > 0 && Math.floor(t * 16) % 2)) {
         ctx.strokeStyle = 'rgba(111,227,255,' + (0.55 + 0.25 * Math.sin(t * 5)).toFixed(2) + ')';
         ctx.lineWidth = 1.6 * u;
         for (let k = 0; k < shields; k++) {
@@ -2711,6 +2838,15 @@
       ctx.rotate(rot);
       ctx.shadowColor = lastReady ? UI.upgrade : '#FF9A3C';
       ctx.shadowBlur = (lastReady ? 22 + (REDUCE ? 0 : 8 * Math.sin(t * 4)) : 16) * u;
+      if (!land) {
+        const power=REDUCE ? 0 : player.thrust/0.16;
+        ctx.fillStyle='#ffac54';
+        for (const side of [-1,1]) {
+          ctx.beginPath(); ctx.moveTo(-0.62*SHIP,side*SHIP*0.64);
+          ctx.lineTo(-SHIP*(1.35+power*1.8),side*SHIP*0.43);
+          ctx.lineTo(-0.56*SHIP,side*SHIP*0.23); ctx.fill();
+        }
+      }
       const wing = ctx.createLinearGradient(0, -SHIP*0.8, 0, SHIP*0.8);
       wing.addColorStop(0, '#ffbf64');
       wing.addColorStop(0.43, '#ff922f');
@@ -2726,7 +2862,9 @@
       ctx.closePath(); ctx.fill();
       ctx.shadowBlur = 0;
       ctx.strokeStyle = '#ffda98'; ctx.lineWidth = SHIP*0.08; ctx.stroke();
-      ctx.fillStyle = lastReady ? UI.upgrade : '#fff9df';
+      ctx.fillStyle='#34253c';
+      ctx.beginPath(); ctx.ellipse(SHIP*0.24,0,SHIP*0.52,SHIP*0.32,0,0,6.284); ctx.fill();
+      ctx.fillStyle = lastReady ? UI.upgrade : '#efffff';
       ctx.beginPath(); ctx.arc(SHIP * 0.35, 0, SHIP * 0.26, 0, 6.2832); ctx.fill();
       ctx.restore();
     }
@@ -2803,10 +2941,10 @@
     // new-planet banner: planet name above the orbit, the upgrade below it
     if (reward) {
       const rt = reward.t;
-      const alpha = Math.min(1, rt / 0.2) * Math.min(1, (3.6 - rt) / 0.6);
+      const alpha = Math.min(1, rt / 0.2) * Math.min(1, (rewardDuration() - rt) / 0.4);
       const pop = REDUCE ? 1 : 1 + 0.25 * Math.max(0, 1 - rt / 0.25);
       const rar = RARITY[reward.it.rarity];
-      const heading = {4:'FIRST EVOLUTION',9:'HALFWAY THERE',14:'FINAL STRETCH',19:'FINAL EVOLUTION'}[planetStage];
+      const heading = {4:'FIRST MILESTONE',9:'HALFWAY THERE',14:'FINAL STRETCH',19:'FINAL EVOLUTION'}[planetStage];
       const milestone = !!heading;
       const top = cy - R_ORBIT - 34 * u, bottom = cy + R_ORBIT + 46 * u;
       ctx.save();
@@ -2818,15 +2956,15 @@
       ctx.save();
       ctx.translate(cx, top); ctx.scale(pop, pop);
       ctx.shadowColor = reward.ps.core; ctx.shadowBlur = (milestone ? 30 : 18) * u;
-      ctx.fillStyle = reward.ps.core;
+      ctx.fillStyle = opts.contrast || planetStage<5 ? '#ffdda7' : reward.ps.core;
       ctx.font = '700 ' + Math.max(22, Math.round(40 * u)) + 'px Oxanium, "Trebuchet MS", sans-serif';
-      ctx.fillText(reward.ps.label, 0, 0);
+      ctx.fillText(reward.ps.label, 0, 0, W*0.77);
       ctx.restore();
       // the upgrade card fades in a beat after the planet name
       ctx.globalAlpha = Math.max(0, alpha * Math.min(1, (rt - 0.35) / 0.25));
       ctx.font = '500 ' + Math.max(9, Math.round(10 * u)) + 'px "IBM Plex Mono", monospace';
       ctx.fillStyle = rar.color;
-      ctx.fillText(reward.bonus ? 'PLANET BONUS' : rar.label + ' UPGRADE', cx, bottom);
+      ctx.fillText(reward.bonus ? 'PLANET BONUS' : reward.it.id === 'patch' ? 'REPAIR' : 'UPGRADE', cx, bottom);
       ctx.shadowColor = rar.color; ctx.shadowBlur = reward.it.rarity === 2 ? 16 * u : 6 * u;
       // line spacing follows the real text sizes (which have minimums), so
       // the lines can't overlap on small phones
@@ -2890,51 +3028,74 @@
   }
 
   function drawBoss(t) {
-    const rx = bossRX(), ry = rx * 0.26;
-    const jx = boss.hitT > 0 ? (Math.random() - 0.5) * 6 * u : 0;
-    const angry = boss.angry || boss.phase === 'laser';
-    const glow = angry ? '#FF4D5E' : '#7CFFC2';
+    const rx = bossRX(), ry = rx*0.24;
     if (boss.blown) return;
+    const damage = boss.phase === 'laser' ? Math.max(0,(boss.t-LASER_CHARGE)/(LASER_BOOM-LASER_CHARGE)) : 0;
+    const heat = boss.angry || boss.phase === 'laser';
+    const edge = heat ? '#ff645c' : boss.phaseNo===2 ? '#ffbe79' : '#75e4ef';
+    const open = heat ? 1 : boss.phaseNo===2 ? 0.5 : 0;
     ctx.save();
-    ctx.translate(boss.x + jx, boss.y);
-    // turret pods hang underneath
-    boss.turrets.forEach((tu, i) => {
-      const x = TURRETS[i] * rx, y = rx * 0.2;
-      ctx.fillStyle = '#1A2B24';
-      ctx.strokeStyle = glow; ctx.lineWidth = 1.2 * u;
-      ctx.beginPath(); ctx.arc(x, y - 2 * u, 6 * u, 0, Math.PI); ctx.fill(); ctx.stroke();
-      if (tu.charging) {
-        const k = Math.min(1, tu.chargeT / (ufoChargeTime() || 0.5));
-        ctx.shadowColor = '#FFE2B0'; ctx.shadowBlur = 16 * u * k;
-        ctx.fillStyle = '#FFE2B0';
-        ctx.beginPath(); ctx.arc(x, y + 3 * u, 2.6 * u * (0.4 + k * 0.8), 0, 6.2832); ctx.fill();
-        ctx.shadowBlur = 0;
+    ctx.translate(boss.x,boss.y);
+    const hull = OrbitLight.hull(ctx,ry,heat);
+    // Twin armored hangars, mirrored around an exposed power core.
+    for (const side of [-1,1]) {
+      ctx.save(); ctx.scale(side,1);
+      ctx.translate(rx*(0.035*open+0.17*damage),-ry*damage*0.36);
+      ctx.rotate(-damage*0.13);
+      ctx.strokeStyle=edge; ctx.lineWidth=Math.max(1,u*1.5);
+      ctx.fillStyle=hull;
+      ctx.beginPath(); ctx.moveTo(rx*0.09,-ry*0.85); ctx.lineTo(rx*0.34,-ry*1.12);
+      ctx.lineTo(rx*0.52,-ry*0.58); ctx.lineTo(rx*0.86,-ry*0.41);
+      ctx.lineTo(rx,ry*0.05); ctx.lineTo(rx*0.88,ry*0.54);
+      ctx.lineTo(rx*0.31,ry*0.8); ctx.lineTo(rx*0.08,ry*0.52);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle='#070e1d'; ctx.fillRect(rx*0.25,-ry*0.1,rx*0.60,ry*0.38);
+      for (let j=0;j<10;j++) {
+        ctx.fillStyle=j%3===0?'#ecfdff':edge;
+        ctx.fillRect(rx*(0.27+0.058*j),0,rx*0.028,ry*0.11);
       }
-    });
-    // hull
-    ctx.shadowColor = glow; ctx.shadowBlur = 18 * u;
-    ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, 6.2832);
-    ctx.fillStyle = OrbitLight.hull(ctx, ry, angry); ctx.fill();
-    ctx.shadowBlur = 0;
-    ctx.strokeStyle = glow; ctx.lineWidth = 1.6 * u; ctx.stroke();
-    // a second, inner rim
-    ctx.strokeStyle = 'rgba(124,255,194,.25)';
-    ctx.beginPath(); ctx.ellipse(0, ry * 0.15, rx * 0.8, ry * 0.5, 0, 0, 6.2832); ctx.stroke();
-    // dome
-    const dg = ctx.createRadialGradient(-rx * 0.08, -ry * 1.5, 1, 0, -ry * 0.6, rx * 0.4);
-    dg.addColorStop(0, angry ? '#FFE4E7' : '#E4FFF1');
-    dg.addColorStop(1, angry ? '#C93A4A' : '#4FCB94');
-    ctx.beginPath(); ctx.ellipse(0, -ry * 0.6, rx * 0.34, ry * 1.25, 0, Math.PI, 0);
-    ctx.fillStyle = dg; ctx.fill();
-    // running lights chasing round the rim
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * 6.2832 + t * (angry ? 3 : 1.2);
-      const lx = Math.cos(a) * rx * 0.9, ly = Math.sin(a) * ry * 0.75;
-      ctx.globalAlpha = 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(t * 6 + i));
-      ctx.fillStyle = glow;
-      ctx.beginPath(); ctx.arc(lx, ly, 1.8 * u, 0, 6.2832); ctx.fill();
+      ctx.lineWidth=Math.max(0.8,1.2*u);
+      ctx.strokeStyle='#97bdd992';
+      for(let j=0;j<4;j++) {
+        const x=rx*(0.29+j*0.14);
+        ctx.beginPath(); ctx.moveTo(x,-ry*(j?0.43:0.85)); ctx.lineTo(x+rx*0.05,-ry*0.15); ctx.stroke();
+      }
+      if (damage>0) {
+        ctx.strokeStyle='#fff1ae'; ctx.lineWidth=2*u;
+        ctx.beginPath(); ctx.moveTo(rx*0.14,0); ctx.lineTo(rx*0.34,-ry*0.5);
+        ctx.lineTo(rx*0.38,0); ctx.lineTo(rx*(0.38+0.48*damage),ry*0.28); ctx.stroke();
+      }
+      ctx.restore();
     }
-    ctx.globalAlpha = 1;
+    const reactor=ry*(0.54+0.18*open);
+    ctx.fillStyle='#090e1f'; ctx.strokeStyle=edge; ctx.lineWidth=2*u;
+    ctx.beginPath(); ctx.arc(0,0,ry*0.96,0,6.284); ctx.fill(); ctx.stroke();
+    ctx.save(); ctx.rotate(REDUCE?0:t*(0.35+open));
+    for(let n=0;n<6;n++) {
+      ctx.beginPath(); ctx.arc(0,0,ry*0.82,n*Math.PI/3,n*Math.PI/3+0.74); ctx.stroke();
+    }
+    ctx.restore();
+    const core=ctx.createRadialGradient(0,0,0,0,0,reactor);
+    core.addColorStop(0,'#ffffff'); core.addColorStop(0.5,edge); core.addColorStop(1,'#251931');
+    ctx.fillStyle=core; ctx.shadowColor=edge; ctx.shadowBlur=12*u;
+    ctx.beginPath(); ctx.arc(0,0,reactor,0,6.284); ctx.fill(); ctx.shadowBlur=0;
+    boss.turrets.forEach((tu,i) => {
+      ctx.save(); ctx.translate(TURRETS[i]*rx,rx*0.2);
+      const pos=turretPos(i);
+      ctx.rotate(Math.atan2(py()-pos.y,px()-pos.x));
+      ctx.fillStyle='#131e33'; ctx.lineWidth=1.5*u; ctx.strokeStyle=edge;
+      ctx.beginPath(); ctx.arc(0,0,9*u,0,6.284); ctx.fill(); ctx.stroke();
+      const end=(REDUCE?11:11-30*(tu.kick||0))*u;
+      ctx.fillRect(0,-3*u,end,6*u); ctx.strokeRect(0,-3*u,end,6*u);
+      if(tu.charging) {
+        const k=Math.min(1,tu.chargeT/tu.duration);
+        ctx.fillStyle='#fff2bc'; ctx.shadowColor='#ff6435'; ctx.shadowBlur=10*u;
+        ctx.beginPath(); ctx.arc(end,0,(2+4*k)*u,0,6.284); ctx.fill();
+        ctx.strokeStyle='#ff994f'; ctx.lineWidth=3*u;
+        ctx.beginPath(); ctx.arc(0,0,13*u,0,6.284*k); ctx.stroke();
+      }
+      ctx.restore();
+    });
     ctx.restore();
 
     // the planet laser: a thin aiming line, then a giant beam into the hull
@@ -2974,20 +3135,15 @@
     const big = (n) => '700 ' + Math.max(18, Math.round(n * u)) + 'px Oxanium, "Trebuchet MS", sans-serif';
     const small = (n) => '500 ' + Math.max(10, Math.round(n * u)) + 'px "IBM Plex Mono", monospace';
     if (boss && boss.phase === 'arrive') {
-      ctx.globalAlpha = Math.floor(t * 4) % 2 ? 1 : 0.55;
+      ctx.globalAlpha = REDUCE || Math.floor(t * 4) % 2 ? 1 : 0.55;
       ctx.fillStyle = '#FF4D5E';
       ctx.shadowColor = '#FF4D5E'; ctx.shadowBlur = 14 * u;
       ctx.font = big(30);
-      ctx.fillText('WARNING: MOTHERSHIP', cx, below);
+      ctx.fillText('WARNING · MOTHERSHIP', cx, below, W-30);
       ctx.shadowBlur = 0; ctx.globalAlpha = 1;
       ctx.fillStyle = '#FFE9A8';
       ctx.font = small(12);
       ctx.fillText('SURVIVE UNTIL THE CANNON FIRES', cx, below + Math.max(18,24*u), W - 28);
-    } else if (boss && boss.phase === 'fight') {
-      const left = Math.max(0, boss.timer);
-      ctx.fillStyle = '#FFD24C';
-      ctx.font = small(11);
-      ctx.fillText('PLANET CANNON  ' + Math.ceil(left) + 'S', cx, below);
     } else if (boss && boss.phase === 'laser') {
       ctx.globalAlpha = Math.min(1, boss.t / 0.3);
       ctx.fillStyle = '#FFD24C';
@@ -3103,7 +3259,7 @@
   resize();
   reset(true);
 
-  el.titleBest.textContent = best.toLocaleString();
+  refreshBests();
   requestAnimationFrame(frame);
 
   /* ---------- regression-test hook ---------- */
@@ -3113,6 +3269,11 @@
   if (testing) {
     window.__orbit = {
       advance: clock.advance,
+      rewards: () => Object.keys(owned).filter(k=>k!=='patch'),
+      bossView: () => ({ phase:boss?.phaseNo, beam:!!boss?.beam, shots:shots.length,
+        gap:(cy-R_ORBIT-bossY()-bossRX()*0.24)/u, top:bossY()-bossRX()*0.28 }),
+      canCoast: horizon => routeOpen(null,boss?.beam,Infinity,horizon),
+      warningAt: (time,speed) => warning({x:cx+R_ORBIT+(21+speed*time)*u,y:cy,r:10*u,vx:-speed*u,vy:0}),
       resize,
       rockPosition: () => [(debris[0].x - cx) / u, (debris[0].y - cy) / u, debris[0].r / u, debris[0].vx / u],
       goal: id => ({earned: !!achGot[id], progress: records[id] || 0}),
@@ -3122,7 +3283,7 @@
         hint: document.getElementById('lossHint').textContent,
         summary: document.getElementById('overSum').textContent,
         progress: document.getElementById('pauseProgress').textContent,
-        state, difficulty, shields, shieldMax: shieldMax(), planetStage, elapsed, score: Math.floor(score), best,
+        state, difficulty, shields, shieldMax: shieldMax(), planetStage, elapsed, score: Math.floor(score), best: bestFor(recordMode()),
         devRun, boss: boss ? boss.phase : null, land: !!land, won, shipRad, timeScale, slowT, graceT, hitStopT,
         debris: debris.length, ufos: ufos.length, shots: shots.length, ach: Object.keys(achGot).length,
         buffsAllTime, overShown: !el.over.classList.contains('hidden'),
@@ -3143,7 +3304,7 @@
         if ('score' in o) score = o.score;
         if ('elapsed' in o) elapsed = o.elapsed; if ('bossTimer' in o && boss) boss.timer = o.bossTimer;
         if ('bossDelay' in o) bossDelay = o.bossDelay; if ('slowT' in o) slowT = o.slowT;
-        if ('novaT' in o) novaT = o.novaT; if ('best' in o) best = o.best; if (o.clearAch) { for (const k in achGot) delete achGot[k]; } },
+        if ('novaT' in o) novaT = o.novaT; if ('best' in o) scores[recordMode()] = o.best; if (o.clearAch) { for (const k in achGot) delete achGot[k]; } },
       grant: (id) => grantItem(ITEMS.find((x) => x.id === id)),
       shieldPickupOnShip: () => { shieldPickup = { a: player.a, life: 8 }; },
       slowPickupOnShip: () => { slowPickup = { a: player.a, life: 8 }; },
@@ -3201,7 +3362,7 @@
       },
       slowActive: () => slowT > 0,
       echo: () => ({ count: echoCount, bank: echoBank }), moonCd: () => (moon ? moon.cd : null),
-      lastStandUsed: () => lastStandUsed, hitNow: () => takeHit(px(), py()), roll: () => { const it = rollItem(); return it ? it.id : null; },
+      lastStandUsed: () => lastStandUsed, hitNow: () => takeHit(px(), py()), roll: () => { const it = planetReward(planetStage+1); return it ? it.id : null; },
       nearMiss: () => echoNearMiss(),
       mortal() { const h = window.__orbit; if (h._grant) grantItem = h._grant; if (h._take) takeHit = h._take; },
       // audio

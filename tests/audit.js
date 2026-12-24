@@ -179,6 +179,69 @@ g.set({shields:4}); g.setDifficulty('easy'); g.pause(false);
 assert(g.snap().shields===2,'new shield cap ignored');
 print('Score gates, rising payouts, chain expiry, overflow and mode switch passed');
 
+// Sample natural attack schedules and a simple reaction pilot. No invincibility for pilot runs.
+for (const [i,mode] of modes.entries()) {
+  run(mode);
+  const warn = [0.85,0.7,0.55,0.45][i];
+  for (const speed of [92,380]) {
+    assert(g.warningAt(warn+0.01,speed)===0,'warning began early');
+    assert(Math.abs(g.warningAt(warn/2,speed)-0.5)<0.001,'warning speed drift');
+  }
+  for(const [width,height] of [[390,844],[844,390],[720,320],[375,667]]) {
+    Object.assign(element('field'),{clientWidth:width,clientHeight:height});
+    g.resize();
+    assert(g.bossView().gap>16 && g.bossView().top>0,'boss outside safe area');
+  }
+  Object.assign(element('field'),{clientWidth:390,clientHeight:844}); g.resize();
+  seed(400+i);
+  g.dev({on:true,god:true,lvl:true,level:20}); g.start();
+  const phases=new Set();
+  let beamCount=0,beam=false,shot=false;
+  for(let n=0;n<1000 && g.snap().state==='play';n++) {
+    g.step(6);
+    const view=g.bossView();
+    if(g.snap().boss!=='fight') continue;
+    phases.add(view.phase);
+    if(view.shots) shot=true;
+    if(view.beam && !beam) beamCount++;
+    beam=view.beam;
+    assert(!beam || view.phase>=2,'beam during opening');
+  }
+  print(mode,'boss phases',phases.size,'beams',beamCount,'shots',shot);
+  assert(phases.size===3 && beamCount>0 && shot,'missing encounter mechanic');
+  const times=[];
+  let flips=0;
+  for(let trial=1;trial<=20;trial++) {
+    seed(trial); g.dev({on:false, god:false,lvl:false}); g.start();
+    for(let n=0;n<600 && g.snap().state==='play';n++) {
+      if(!g.canCoast(0.32)) { g.press(); flips++; }
+      g.step(9);
+    }
+    times.push(g.snap().elapsed);
+  }
+  times.sort((a,b)=>a-b);
+  print(mode,'active pilot median',((times[9]+times[10])/2).toFixed(2),'seconds, flips',flips);
+  assert(flips>0,'pilot never reversed');
+}
+run();
+for(let n=2;n<=20;n++) {
+  g.set({score:g.stageAt(n-1)}); g.step(1);
+  const want=['echo','chrono','moon','nova','last'].slice(0,Math.min(5,Math.floor(n/3)));
+  assert(g.rewards().join()===want.join(),'reward schedule '+n);
+}
+saved.setItem('orbit.best','12345'); saved.setItem('orbit.scores','{}');
+g=reload();
+for(const [i,mode] of modes.entries()) {
+  run(mode); g.set({score:100+i}); g.hitNow();
+  assert(g.snap().best===100+i,'wrong mode record');
+}
+run(); g.pause(true); g.setDifficulty('easy'); g.pause(false);
+g.set({score:456}); g.hitNow();
+g=reload();
+assert(saved.getItem('orbit.best')==='12345' && JSON.parse(saved.getItem('orbit.scores')).mixed===456,'record migration');
+for(const [i,mode] of modes.entries()) { run(mode); assert(g.snap().best===100+i,'mode record lost'); }
+print('Warning times, boss clearance, milestone rewards and separate records passed');
+
 // Silent routing checks. Only URL labels enter this fake context.
 const starts = [];
 let releaseEasy;

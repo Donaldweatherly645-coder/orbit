@@ -152,3 +152,24 @@ progress::-webkit-progress-value{background:var(--cyan)}
   #title h1{font-size:30px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.options{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.options button{font-size:13px;padding:7px;color:#bdcbe1}
+.options button[aria-pressed=true]{background:#102f42;color:#aff5ff;border-color:#40809b}
+#records p{display:flex;justify-content:space-between;margin:0;padding:7px 3px;border-bottom:1px solid #263245;font:500 13px var(--mono)}
+#records b{color:var(--cyan)}
+summary{cursor:pointer;color:var(--cyan);padding:12px 0;font-size:15px}
+#gap{color:#ffcd8b;font-size:14px;margin-top:6px}
+#gap:empty{display:none}
+#runDetails{margin-top:10px;border-top:1px solid #294159}
+#runDetails .stats{margin-top:0}
+@media(max-height:500px){
+  #world{grid-column:1;grid-row:3;justify-self:start}
+  #track{grid-column:1;grid-row:4}
+  #devTag{grid-column:3}
+}
+@media(max-width:365px){
+  #combo{font-size:10px;margin-left:53px}
+  #shieldBadge{font-size:13px}
+  #worldName{font-size:12px}
+}

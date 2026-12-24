@@ -105,15 +105,12 @@ const OrbitBalance = (() => {
     return stage;
   }
 
-  // ambient backdrop: EXTREME's psychedelic blobs, generalized so every
-  // difficulty gets a version of it, scaled to stay "appealing, not
-  // overwhelming" on the easier tiers. extreme's numbers here reproduce
-  // its original, already-shipped look exactly (all multipliers at 1).
+  // The sky stays quiet near the orbit. Motifs appear at the horizon.
   const BG_DIFF = {
-    easy:    { blobs: 3, sat: 55, lightIn: 48, lightOut: 42, alpha: 0.24, hueSpeedMul: 0.4, radiusMul: 0.8,  driftMul: 0.55, vigIn: 0.5,  vigMid: 0.22 },
-    normal:  { blobs: 4, sat: 72, lightIn: 55, lightOut: 48, alpha: 0.34, hueSpeedMul: 0.6, radiusMul: 0.88, driftMul: 0.7,  vigIn: 0.55, vigMid: 0.24 },
-    hard:    { blobs: 5, sat: 88, lightIn: 60, lightOut: 52, alpha: 0.44, hueSpeedMul: 0.8, radiusMul: 0.95, driftMul: 0.85, vigIn: 0.58, vigMid: 0.25 },
-    extreme: { blobs: 6, sat: 95, lightIn: 62, lightOut: 55, alpha: 0.5,  hueSpeedMul: 1,   radiusMul: 1,    driftMul: 1,    vigIn: 0.6,  vigMid: 0.25 },
+    easy:    {colors:['#143b64','#146081','#082841'], warn:0.85},
+    normal:  {colors:['#462577','#10616b','#29225e'], warn:0.70},
+    hard:    {colors:['#812c35','#8d4318','#492138'], warn:0.55},
+    extreme: {colors:['#2e1261','#51227d','#150f37'], warn:0.45},
   };
 
   const SPEED = 2.15;        // rad/s

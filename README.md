@@ -13,22 +13,22 @@ Your ship is locked in a fixed orbit around the planet. Press the one button to 
 - **Grab sparks** as they appear on the orbit ring to build a score multiplier — the longer your streak, the more each spark is worth.
 - **Grab shields** to survive hits. Each shield absorbs exactly one hit and is gone -- the next thing that touches you gets through. How many you can hold depends on the difficulty: 2 on EASY and NORMAL, 3 on HARD, 4 on EXTREME (shown as rings around your ship and dots in the HUD), with a red "SHIELD -1" / "SHIELD DOWN" flash so you always know where you stand.
 - **Catch the violet hourglass** for three seconds of slow motion: every hazard crawls at 40% speed while your ship keeps full speed, then time eases back up to normal.
-- **Watch for UFOs.** They hover nearby, glow, and charge up before firing a shot straight at wherever you are the instant they finish charging. Touching one is as lethal as debris. The further out you get, the more of them show up -- by the last planets before the Mothership, EASY can have 3 hovering at once and EXTREME up to 6. More UFOs means shots from more directions, not a wall of fire: UFOs share a fire budget (a cap on shots per second, growing gently with each planet), they never start charging at the same instant, only a few shots can be in the air at once, and they ease off while a heavy wave of debris is inbound.
+- **Watch for UFOs.** They hover nearby, glow, and charge up before firing a shot straight at wherever you are the instant they finish charging. The further out you get, the more of them show up -- by the last planets before the Mothership, EASY can have 3 hovering at once and EXTREME up to 6. More UFOs means shots from more directions, not a wall of fire: UFOs share a fire budget (a cap on shots per second, growing gently with each planet), they never start charging at the same instant, only a few shots can be in the air at once, and they ease off while a heavy wave of debris is inbound.
 - **Reach the next score target.** All difficulties use the same 20 planets. The first four targets are 800, 1,800, 3,050 and 4,600 points. Planet 20 takes 76,650. Surviving alone gives zero points. Excess points carry forward. Each spark starts at 100 points on planet 1 and gains 10 in base value per planet. Each consecutive catch adds 10% to the next spark, up to +90%. Letting a spark expire resets only the bonus. Debris pressure ramps with score and levels off if you stall.
 - **Change difficulty from Pause.** Your score, planet, upgrades and cannon charge carry over. Shields are limited to the new mode’s capacity. A run played on multiple difficulties is marked Mixed. It can earn general awards and personal bests. Mode-specific awards require staying on that difficulty until earned.
-- **Every new planet is a payday.** A shockwave bursts from the planet and clears the debris, shots and UFOs close enough to reach your orbit within about a second (far-off ones stay, so the action picks straight back up), time freezes for a beat, you get a brief 0.6s of grace, a reward chime plays, the planet's name lands in a banner, and a cymbal crash and fanfare ring out over the soundtrack. You also get a random upgrade for the rest of the run:
+- **Each planet gives a predictable reward.** A shockwave clears nearby threats. Each milestone below grants an upgrade for the rest of the run. On other planets, you gain one shield or 250 points if already full.
 
-  | Upgrade | Rarity | Effect |
+  | Upgrade | Planet | Effect |
   |---|---|---|
-  | Hull Patch | Common (can repeat) | +1 shield right away. Only offered when you have room for it; if nothing else is left either, you get +250 score instead |
-  | Chrono Core | Uncommon | Slow motion lasts 5s instead of 3, and the next hourglass arrives 30% sooner. Hourglasses get a rose halo |
-  | Echo Shield | Uncommon | Every 10 near misses restores a shield. If your shields are full, one charge is banked (a ring around the dots) and paid out the moment you have room; only one can be banked |
-  | Guardian Moon | Rare | A moon circles your ship and smashes one rock, then recharges for 5s. Rocks only |
-  | Nova Pulse | Rare | Every 30s a shockwave clears rocks and shots near the planet, then shows how many it got |
-  | Last Stand | Rare | Once per run, survive a fatal hit with no shields: the hit and the danger right around you are cleared, 0.8s of grace, and slow motion (3s, or 5s with Chrono Core) |
+  | Hull Patch | Other | Restore one shield |
+  | Chrono Core | 6 | Slow motion lasts 5s instead of 3, and the next hourglass arrives 30% sooner. Hourglasses get a rose halo |
+  | Echo Shield | 3 | Every 10 near misses restores a shield. If your shields are full, one charge is banked (a ring around the dots) and paid out the moment you have room; only one can be banked |
+  | Guardian Moon | 9 | A moon circles your ship and smashes one rock, then recharges for 5s. Rocks only |
+  | Nova Pulse | 12 | Every 30s a shockwave clears rocks and shots near the planet, then shows how many it got |
+  | Last Stand | 15 | Once per run, survive a fatal hit with no shields: the hit and the danger right around you are cleared, 0.8s of grace, and slow motion (3s, or 5s with Chrono Core) |
 
-  There's no text tracker to read mid-fight. Every upgrade is announced by name when you get it, and the ones that change during a run show right on the playfield, so you never have to look away: slow-mo is a violet ring around your ship that drains as it runs out, Echo Shield is ten dots around the ship that light up with each near miss, Last Stand turns your ship's glow rose while it's ready, Guardian Moon flashes a ring when it arrives and when it's ready again, and shows a ring filling back up as it recharges, and Nova Pulse is a rose ring around the planet that fills toward the next shockwave and blinks when it's about to fire (during the Mothership fight the Planet Cannon countdown is the one timer shown, though the pulse still fires) -- then a rose wave visibly rolls out from the planet, smashing debris and shots near it, with a NOVA PULSE callout. Grabbing a shield or slow-mo, or being saved by Last Stand, shows its name and what it does in a small box over the planet -- the one spot that never covers your ship or anything dangerous. Messages take turns rather than piling up, and wait for a new-planet banner to finish. The game-over screen lists every buff and pickup you collected by name, next to the run and all-time counts. Colors always mean the same thing: **red** is danger or damage, **cyan** is shields, **violet** is a temporary effect (slow-mo), **rose** is an upgrade you own, and **gold** is an achievement. The shield indicator in the top bar is always shown during a run, with a slot for each shield your difficulty allows.
-- **Beat the Mothership.** A few seconds after the planet reaches its final form, the UFOs' mothership arrives and parks above your orbit. You can't shoot it -- the planet is charging a cannon, and you have to outlast the mothership until the charge bar fills (45s on EASY, 60s on NORMAL and HARD, 70s on EXTREME). Its four turrets charge and fire aimed shots like UFOs, and every few seconds it paints a blinking red arc on the orbit where you're heading, then burns it with a beam: flip away before it fires. Halfway through it turns red and everything comes faster. When the cannon is charged, the planet fires a giant laser, the mothership explodes (+2,500 points, plus 500 for every shield you still have), and a cutscene flies your ship down to land on the planet. That ends the run with a gold MISSION COMPLETE screen.
+  Pause to review the upgrades you have earned. Shield slots, the slow-motion ring and Echo Shield dots indicate your current defenses.
+- **Beat the Mothership.** Stay alive while the cannon charges for 45, 60, 60 or 70 seconds by difficulty. The opening teaches aimed turret fire. After 30% charge, dashed sectors predict beam strikes. At 70% the reactor opens and attacks accelerate. The cannon fires automatically and awards 2,500 points plus 500 per remaining shield. A short forecast checks possible escape routes before new shots and beams. It cannot guarantee every combination is avoidable.
 - **Watch for snagged rocks.** Every few seconds, one of the falling rocks gets caught on your orbit instead of passing through: it glows red there, then cracks apart. It's not aimed at you and it's not an extra rock -- but it stays longer than it takes your ship to go all the way round, so you can't just coast in one direction. Flip away from it, and when two are up, bounce between them. They change with difficulty: on EASY and NORMAL they linger 4.5s; on HARD they last 3s and only appear in the quieter moments, so heavy waves stay pure dodging; on EXTREME the same, but they **creep** slowly along the orbit, so the safe space keeps shifting.
 - Take a hit without a shield up and it's over.
 
@@ -41,14 +41,16 @@ Each run uses a recorded song that loops for as long as you last: "Crossing the 
 | `M` | Toggle sound |
 | `Esc` / `P` | Pause / resume |
 
-Pick a difficulty from the title screen before launching. Every tier has its own dynamic backdrop -- soft, drifting color behind the action -- that gets more vivid the higher you go:
+The sky changes with difficulty and evolves every five planets. Incoming arcs fill as rocks approach. Each warning starts before the leading edge reaches the ship’s collision area, measured in hazard time.
 
-- **EASY** — debris starts slower and arrives less often; UFOs are rare and telegraph their shots generously. The backdrop is calm and muted -- present, but never distracting.
-- **NORMAL** — the original tuning, with a moderately colorful backdrop.
-- **HARD** — debris shows up sooner, ramps up faster, and starts arriving in clusters early into the run. UFOs appear more often and fire with less warning. The backdrop turns noticeably more vivid too. It's meant to feel like an overwhelming swarm while staying readable — the fix is anticipation and positioning, not just reflexes.
-- **EXTREME** — the fastest, densest tier, paired with the most vivid, fastest-shifting version of that same backdrop -- full psychedelic. Up to six UFOs can be hovering at once late in the run, firing fast. A dark vignette keeps the ship and orbit legible at every tier, even as the edges of the screen go wild here.
+| Mode | Setting | Warning |
+|---|---|---|
+| Easy | Deep space | 0.85s |
+| Normal | Stellar nursery | 0.70s |
+| Hard | Dying star | 0.55s |
+| Extreme | Black hole | 0.45s |
 
-Your best score is saved locally in your browser and shown on the title screen.
+Settings includes separate Music and Effects switches, High contrast, Less motion and the records for each difficulty. Mixed runs have their own best. Older shared scores remain listed as Previous overall.
 
 **Achievements** are grouped by Survival, Exploration, Mastery and Victory. Each goal requires one run. The panel shows the highest progress recorded on this device. Older unlocks keep their dates. Partial records begin with this version. A short notification appears in flight and results list all new awards.
 
@@ -65,12 +67,12 @@ Your best score is saved locally in your browser and shown on the title screen.
 | Fully Protected | Fill every shield slot at once |
 | Mission Complete / Extreme Victor | Defeat the Mothership on any difficulty / Extreme |
 
-**Practice** is in Settings on the title and results screens. Turn on Dev Mode to see two options.
+**Practice** is in Settings on the title and results screens. Expand Practice and enable it to see two options.
 
-- **GOD MODE** makes your ship invincible: hits pass straight through.
+- **INVINCIBLE** makes your ship invincible: hits pass straight through.
 - **LEVEL SELECT** starts every run on the planet you pick with the ◀ ▶ buttons (it wraps, so planet 20 is one tap back from planet 1). You start with the upgrades the earlier planets would have given you. Planet 20 brings the Mothership in a few seconds after launch.
 
-Each toggle stays as you left it, across runs and visits, until you switch it off. With DEV MODE off, neither applies. While a dev effect is on, a green DEV tag sits in the top bar, and the run never saves your best score or adds to your all-time buffs. The old address shortcuts still work: `?dev=boss` turns on level select at planet 20, `?dev=god` turns on god mode, and `?dev=boss,god` does both.
+Each toggle stays as you left it, across runs and visits, until you switch it off. With Practice off, neither applies. While a dev effect is on, a green DEV tag sits in the top bar, and the run never saves your best score or adds to your all-time buffs. The old address shortcuts still work: `?dev=boss` turns on level select at planet 20, `?dev=god` turns on god mode, and `?dev=boss,god` does both.
 
 ## Install it on your phone
 

@@ -12,10 +12,10 @@ const CACHE = 'orbit-v1';
 const CORE = [
   './',
   'index.html',
-  'styles.css?v=3',
-  'effects.js',
+  'styles.css?v=4',
+  'effects.js?v=4',
   'lighting.js',
-  'balance.js?v=3',
+  'balance.js?v=4',
   'runtime.js',
   'manifest.webmanifest',
   'icons/icon-192.png',
