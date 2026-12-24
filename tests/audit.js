@@ -317,14 +317,14 @@ for(const mode of modes) {
   const shieldTick=Math.round(60*OrbitBalance.FIRST_SHIELD[mode]),slowTick=Math.round(60*OrbitBalance.FIRST_SLOW[mode]);
   g.step(shieldTick-1);assert(!g.snap().shieldOut && !g.snap().shieldsGot,'early shield');g.step(1);
   assert(g.snap().shieldOut || g.snap().shieldsGot===1,'missing shield');
-  g.step(slowTick-shieldTick-1);assert(!g.snap().slowOut && !g.snap().slowsGot,'early slow');g.step(1);
+  g.step(slowTick-shieldTick-1);assert(!g.snap().slowOut && !g.snap().slowsGot,'early slow');g.rock(3,1);g.step(1);
   assert(g.snap().slowOut || g.snap().slowsGot===1,'missing slow');
   const s=g.snap();
   assert(s.nextSlow>=0.85*OrbitBalance.SLOW_DIFF[mode] && s.nextSlow<=1.15*OrbitBalance.SLOW_DIFF[mode],'slow interval');
   run(mode);g.set({nextShield:0,nextSlow:0});g.step(1);
   const cooldown=g.snap().nextShield;
   assert(cooldown>=0.85*OrbitBalance.SHIELD_DIFF[mode] && cooldown<=1.15*OrbitBalance.SHIELD_DIFF[mode],'shield interval');
-  g.step(149);assert(!g.snap().slowOut && !g.snap().slowsGot,'pickup clustering');
+  g.step(149);assert(!g.snap().slowOut && !g.snap().slowsGot,'pickup clustering');g.rock(3,1);
   g.step(2);assert(g.snap().slowOut || g.snap().slowsGot===1,'pickup timer stalled');
   run(mode);g.set({shields:g.snap().shieldMax,nextShield:1});g.step(120);
   assert(!g.snap().shieldOut && g.snap().nextShield===1,'full shield timer');
@@ -333,12 +333,14 @@ for(const mode of modes) {
 }
 for (const mode of modes) {
   run(mode);
-  g.slowPickupOnShip(); g.step(300);
-  assert(g.snap().slowReady && !g.slowActive() && g.snap().timeScale===1,'spent slow on empty ring');
-  g.pause(true); g.rock(1.95,1); g.step(90);
-  assert(g.snap().slowReady && !g.slowActive(),'spent slow while paused');
-  g.pause(false); g.set({nextShield:8}); g.step(1);
-  assert(!g.snap().slowReady && g.snap().slowT===3,'missed approaching rock');
+  g.set({nextSlow:0}); g.step(300);
+  assert(!g.snap().slowOut && !g.snap().slowsGot,'hourglass spawned on empty ring');
+  g.rock(3,1); g.step(1);
+  assert(g.snap().slowOut && !g.slowActive(),'expected visible hourglass before danger');
+  g.step(42);
+  assert(g.slowActive() && g.snap().slowsGot===1,'approaching rock pickup failed');
+  run(mode); g.set({nextShield:8}); g.slowPickupOnShip(); g.step(1);
+  assert(g.snap().slowT===3 && g.snap().slowsGot===1,'empty field pickup must activate immediately');
   g.step(85);
   assert(g.snap().state==='play' && g.snap().shieldsGot===1 && g.slowActive(),'slow did not open shield route');
   run(mode); g.sparkAhead(1.35); g.rock(2.05,1); g.set({nextShield:0}); g.step(90);
@@ -346,12 +348,12 @@ for (const mode of modes) {
   run(mode); g.set({nextSpark:1.7}); g.shieldPickupOnShip(); g.step(85);
   assert(g.snap().score===100 && g.snap().nextSpark>2,'early spark duplicated');
   run(mode); g.slowPickupOnShip(); g.step(1); g.start();
-  assert(!g.snap().slowReady,'ready charge leaked across runs');
+  assert(!g.slowActive() && g.snap().timeScale===1,'slow motion leaked across runs');
 }
-print('Saved hourglass, danger trigger, shield rescue and protected spark passed');
+print('Danger-timed spawn, immediate hourglass, shield rescue and protected spark passed');
 for(const duration of [3,5]) {
   run();if(duration===5)g.grant('chrono');
-  g.shot(220,260);g.slowPickupOnShip();g.step(1);
+  g.slowPickupOnShip();g.step(1);
   const begin=g.snap();
   assert(begin.slowT===duration,'slow duration');
   g.step(60); const mid=g.snap();
