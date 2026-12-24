@@ -159,6 +159,7 @@
 </div>
 
 <script src="balance.js"></script>
+<script src="lighting.js"></script>
 <script src="runtime.js"></script>
 <script>
 (() => {
@@ -2037,6 +2038,7 @@
     }
     ctx.globalCompositeOperation = 'source-over';
 
+    OrbitLight.sky(ctx, W, H);
     const vg = ctx.createRadialGradient(cx, cy, R_ORBIT * 0.25, cx, cy, R_ORBIT * 2.4);
     vg.addColorStop(0, 'rgba(7,10,20,' + cfg.vigIn + ')');
     vg.addColorStop(0.7, 'rgba(7,10,20,' + cfg.vigMid + ')');
@@ -2134,10 +2136,7 @@
       ctx.restore();
     }
 
-    // planet -- palette, rings, moons and corona all follow the current
-    // progression stage. Corona and rings are drawn behind the planet body
-    // (so the body's own fill naturally occludes their "front" half); moons
-    // are drawn after, so they read clearly on top.
+    // Split rings at the equator to place the near arc in front.
     const ps = PLANET_STAGES[planetStage];
 
     if (ps.corona > 0) {
@@ -2150,40 +2149,33 @@
       ctx.beginPath(); ctx.arc(cx, cy, cr, 0, 6.2832); ctx.fill();
     }
 
-    for (let i = 0; i < ps.rings; i++) {
-      const rr = R_PLANET * (1.5 + i * 0.32);
+    function rings(front) {
+      if (!ps.rings) return;
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(0.42);
-      ctx.strokeStyle = ps.limb;
-      ctx.lineWidth = Math.max(0.6, 1.6 - i * 0.3) * u;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, rr, rr * 0.34, 0, 0, 6.2832);
-      ctx.stroke();
+      const sheen = ctx.createLinearGradient(-R_PLANET*2, 0, R_PLANET*2, 0);
+      sheen.addColorStop(0, ps.core + 'bd');
+      sheen.addColorStop(0.46, ps.limb);
+      sheen.addColorStop(0.7, ps.edge + '80');
+      sheen.addColorStop(1, ps.core + '99');
+      ctx.strokeStyle = sheen;
+      for (let i = 0; i < ps.rings; i++) {
+        const rr = R_PLANET * (1.5 + i * 0.32);
+        for (let j = 0; j < 2; j++) {
+          const radius = rr + j * 4 * u;
+          ctx.globalAlpha = j ? 0.52 : 1;
+          ctx.lineWidth = (j ? 0.8 : 2.6 - i*0.38) * u;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, radius, radius*0.34, 0, 0, Math.PI, !front);
+          ctx.stroke();
+        }
+      }
       ctx.restore();
     }
-
-    if (ps.glow > 0) { ctx.shadowColor = ps.core; ctx.shadowBlur = ps.glow * u; }
-    const g = ctx.createRadialGradient(
-      cx - R_PLANET * 0.4, cy - R_PLANET * 0.45, R_PLANET * 0.1,
-      cx, cy, R_PLANET);
-    g.addColorStop(0, ps.core);
-    g.addColorStop(0.55, ps.mid);
-    g.addColorStop(1, ps.edge);
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(cx, cy, R_PLANET, 0, 6.2832); ctx.fill();
-    ctx.shadowBlur = 0;
-    // atmospheric limb
-    ctx.lineWidth = 2 * u;
-    ctx.strokeStyle = ps.limb;
-    ctx.beginPath(); ctx.arc(cx, cy, R_PLANET + 2 * u, 0, 6.2832); ctx.stroke();
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = ps.seam;
-    for (let i = 1; i <= 3; i++) {
-      const yy = cy - R_PLANET + (R_PLANET * 2 * i) / 4;
-      const hw = Math.sqrt(Math.max(0, R_PLANET * R_PLANET - (yy - cy) * (yy - cy)));
-      ctx.beginPath(); ctx.moveTo(cx - hw, yy); ctx.lineTo(cx + hw, yy); ctx.stroke();
-    }
+    rings(false);
+    OrbitLight.planet(ctx, cx, cy, R_PLANET, PLANET_STAGES, planetStage);
+    rings(true);
 
     for (let i = 0; i < ps.moons; i++) {
       const ma = t * (0.35 + i * 0.12) + i * 2.1;
@@ -2297,8 +2289,25 @@
         ctx.shadowBlur = 0;
         ctx.strokeStyle = 'rgba(255,107,94,' + (0.7 + 0.3 * p).toFixed(2) + ')'; ctx.lineWidth = 2 * u; ctx.stroke();
       } else {
-        ctx.fillStyle = '#26364B'; ctx.fill();
+        // Light stays in world space as the rock tumbles.
+        const sun = -2.4 - d.rot;
+        const dx = Math.cos(sun)*d.r, dy = Math.sin(sun)*d.r;
+        const stone = ctx.createLinearGradient(-dx,-dy,dx,dy);
+        stone.addColorStop(0,'#10182b');
+        stone.addColorStop(0.55,'#374862');
+        stone.addColorStop(0.9,'#8197af');
+        stone.addColorStop(1,'#cadceb');
+        ctx.fillStyle = stone; ctx.fill();
         ctx.strokeStyle = '#A8CBE6'; ctx.lineWidth = 1.4; ctx.stroke();
+        ctx.save(); ctx.clip();
+        ctx.fillStyle = '#0a163754';
+        ctx.beginPath();
+        ctx.moveTo(-d.r*1.2, -d.r*0.65);
+        ctx.lineTo(d.r*0.22, -d.r*0.1);
+        ctx.lineTo(d.r*0.38, d.r*1.2);
+        ctx.lineTo(-d.r*1.2, d.r);
+        ctx.fill();
+        ctx.restore();
       }
       ctx.restore();
     }
@@ -2312,7 +2321,7 @@
       const glowColor = uu.charging ? '#FFE2B0' : '#7CFFC2';
       ctx.beginPath();
       ctx.ellipse(0, 0, rx, ry, 0, 0, 6.2832);
-      ctx.fillStyle = '#243B32';
+      ctx.fillStyle = OrbitLight.hull(ctx, ry);
       ctx.fill();
       ctx.strokeStyle = glowColor;
       ctx.lineWidth = 1.4 * u;
@@ -2371,9 +2380,13 @@
         const a0 = player.trail[i - 1], a1 = player.trail[i];
         const k = i / player.trail.length;
         ctx.strokeStyle = 'rgba(255,154,60,' + (k * 0.5).toFixed(3) + ')';
-        ctx.lineWidth = SHIP * 0.9 * k;
+        ctx.lineWidth = SHIP * 1.05 * k;
         ctx.lineCap = 'round';
         ctx.beginPath(); ctx.moveTo(a0.x, a0.y); ctx.lineTo(a1.x, a1.y); ctx.stroke();
+        if (k > 0.52) {
+          ctx.strokeStyle = 'rgba(255,232,164,' + ((k-0.52)*1.8) + ')';
+          ctx.lineWidth = SHIP*0.36*k; ctx.stroke();
+        }
       }
     }
 
@@ -2430,7 +2443,13 @@
       ctx.rotate(rot);
       ctx.shadowColor = lastReady ? UI.upgrade : '#FF9A3C';
       ctx.shadowBlur = (lastReady ? 22 + (REDUCE ? 0 : 8 * Math.sin(t * 4)) : 16) * u;
-      ctx.fillStyle = '#FF9A3C';
+      const wing = ctx.createLinearGradient(0, -SHIP*0.8, 0, SHIP*0.8);
+      wing.addColorStop(0, '#ffbf64');
+      wing.addColorStop(0.43, '#ff922f');
+      wing.addColorStop(0.5, '#fff5c6');
+      wing.addColorStop(0.57, '#ffb44c');
+      wing.addColorStop(1, '#d64918');
+      ctx.fillStyle = wing;
       ctx.beginPath();
       ctx.moveTo(SHIP * 1.5, 0);
       ctx.lineTo(-SHIP * 0.9, SHIP * 0.78);
@@ -2438,7 +2457,8 @@
       ctx.lineTo(-SHIP * 0.9, -SHIP * 0.78);
       ctx.closePath(); ctx.fill();
       ctx.shadowBlur = 0;
-      ctx.fillStyle = lastReady ? UI.upgrade : '#FFE2B0';
+      ctx.strokeStyle = '#ffda98'; ctx.lineWidth = SHIP*0.08; ctx.stroke();
+      ctx.fillStyle = lastReady ? UI.upgrade : '#fff9df';
       ctx.beginPath(); ctx.arc(SHIP * 0.35, 0, SHIP * 0.26, 0, 6.2832); ctx.fill();
       ctx.restore();
     }
@@ -2630,9 +2650,7 @@
     // hull
     ctx.shadowColor = glow; ctx.shadowBlur = 18 * u;
     ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, 6.2832);
-    const hg = ctx.createLinearGradient(0, -ry, 0, ry);
-    hg.addColorStop(0, '#3C5C50'); hg.addColorStop(1, '#14211C');
-    ctx.fillStyle = hg; ctx.fill();
+    ctx.fillStyle = OrbitLight.hull(ctx, ry, angry); ctx.fill();
     ctx.shadowBlur = 0;
     ctx.strokeStyle = glow; ctx.lineWidth = 1.6 * u; ctx.stroke();
     // a second, inner rim

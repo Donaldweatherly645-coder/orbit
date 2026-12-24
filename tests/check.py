@@ -82,10 +82,11 @@ for p in problems: print("  FAIL " + p)
 JSC = '/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc'
 sw_failed = False
 if os.path.exists(JSC):
+    subprocess.run([JSC, 'balance.js', 'lighting.js', 'tests/lighting_test.js'], check=True)
     out = subprocess.run([JSC, 'tests/sw_test.js'], capture_output=True, text=True)
     print(out.stdout.strip())
     sw_failed = 'FAIL' in out.stdout or out.returncode != 0 or ' passed' not in out.stdout
 else:
-    print("service-worker scenarios: SKIPPED (needs macOS JavaScriptCore at " + JSC + ")")
+    print("lighting and service-worker scenarios: SKIPPED (needs macOS JavaScriptCore at " + JSC + ")")
 
 sys.exit(1 if problems or sw_failed else 0)

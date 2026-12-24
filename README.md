@@ -79,6 +79,12 @@ Orbit works as a Home Screen app: it gets its own icon, opens full screen with n
 
 **Pause:** during a run, the ❚❚ button under the sound button (or `Esc` / `P`) pauses everything -- the game, every timer and all sound. Leaving the app mid-run pauses it too. **RESUME** picks up exactly where you left off, with sound as it was; **BACK TO MAIN MENU** ends the run (it isn't scored) and fades over to the menu song. On iPhone: On iOS 17 and later, music plays even with the silent switch on; on older iOS, flip the side switch off silent.
 
+## Planet surfaces
+
+![Orbit surface progression from Dormant to Ascendant](planet-surfaces.webp)
+
+The preview shows each surface in play order, before rings, moons and atmosphere are drawn. The game generates its own textures in `lighting.js` and keeps up to four planet surfaces in memory. The preview is only used here.
+
 ## Running it locally
 
 Keep the project folder together. Open index.html directly or use a local server for offline and audio testing. No build step or packages are required.

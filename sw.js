@@ -13,6 +13,7 @@ const CORE = [
   './',
   'index.html',
   'styles.css',
+  'lighting.js',
   'balance.js',
   'runtime.js',
   'manifest.webmanifest',

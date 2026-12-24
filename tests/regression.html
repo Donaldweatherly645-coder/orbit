@@ -403,7 +403,7 @@
         const keys = [];
         for (const n of await fw.caches.keys()) for (const r of await (await fw.caches.open(n)).keys()) keys.push(new URL(r.url).pathname);
         const base = new URL('../', location.href).pathname;
-        const need = ['', 'index.html', 'styles.css', 'balance.js', 'runtime.js', 'manifest.webmanifest', 'icons/icon-192.png'].map((p) => base + p);
+        const need = ['', 'index.html', 'styles.css', 'lighting.js', 'balance.js', 'runtime.js', 'manifest.webmanifest', 'icons/icon-192.png'].map((p) => base + p);
         const missing = need.filter((p) => !keys.includes(p));
         return [!!(reg && reg.active) && !missing.length, `active: ${!!(reg && reg.active)}, scope ${reg && reg.scope}, missing: ${missing.join(' ') || 'none'}`];
       });
