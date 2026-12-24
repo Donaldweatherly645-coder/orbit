@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://donaldweatherly645-coder.github.io/orbit/?v=7503fa27">Play Orbit →</a></strong>
+  <strong><a href="https://donaldweatherly645-coder.github.io/orbit/?v=tactical-1">Play Orbit →</a></strong>
 </p>
 
 ## How to play
@@ -18,7 +18,7 @@ Your ship circles the planet on its own. **Tap, click, or press Space to reverse
 
 - Dodge asteroids and UFO fire. When a rock gets stuck in your path, turn back before you hit it.
 - Catch sparks in a row to boost your score and reach the next planet.
-- Grab a shield to absorb a hit or an hourglass to slow down incoming hazards.
+- Shields absorb one hit. Grab an hourglass and it automatically slows time when danger approaches.
 
 Reach the final planet and stay alive until your cannon fires.
 

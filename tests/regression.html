@@ -149,7 +149,7 @@
       return [ok, `boss ${s.boss}, landing ${s.land}, won ${s.won}, planet ${s.planetStage}, timeScale ${s.timeScale}, shields ${s.shields}`];
     });
     await check('crashing in slow motion leaves the next run at normal speed', () => {
-      fresh('normal'); G().slowPickupOnShip(); G().step(40); const slowed = S().timeScale;
+      fresh('normal'); G().shot(220,260); G().slowPickupOnShip(); G().step(40); const slowed = S().timeScale;
       G().rock(0.5, 1); stepUntilOver(120); G().start(); const s = S();
       return [slowed < 0.9 && s.timeScale === 1 && s.slowT === 0 && !s.musicSlow, `time scale during slow-mo ${slowed.toFixed(2)}, next run ${s.timeScale}, music slowed: ${s.musicSlow}`];
     });
@@ -310,7 +310,7 @@
       G().mute(); await sleep(400); const mutedVol = S().musicVol;
       G().mute(); await sleep(400); const backVol = S().musicVol;
       await check('mute silences and restores the music', () => [mutedVol < 0.01 && backVol > 0.3, `muted ${mutedVol.toFixed(3)}, unmuted ${backVol.toFixed(3)}`]);
-      G().quiet(); G().slowPickupOnShip(); G().step(3); const slowOn = S().musicSlow;
+      G().quiet(); G().shot(220,260); G().slowPickupOnShip(); G().step(3); const slowOn = S().musicSlow;
       G().step(60 * 6); G().quiet(); const slowOff = S().musicSlow;
       await check('slow motion (real hourglass pickup) slows the song and releases it', () => [slowOn && !slowOff, `during slow-mo: ${slowOn}, after it ends: ${slowOff}`]);
       G().hide(); await sleep(400); const hidden = S().audio, autoPaused = G().paused();
