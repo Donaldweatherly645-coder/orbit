@@ -28,340 +28,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oxanium:wght@300;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<style>
-  :root{
-    --void:#070A14; --deep:#0E1426; --line:#1E2942;
-    --slate:#4A5878; --slate-lit:#7C8DAE;
-    --ice:#A8CBE6; --sodium:#FF9A3C; --flare:#FFE2B0; --danger:#FF4D5E;
-    --display:"Oxanium","Trebuchet MS",system-ui,sans-serif;
-    --mono:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,monospace;
-  }
-  *{box-sizing:border-box}
-  html,body{height:100%}
-  body{
-    margin:0; background:var(--void); color:var(--slate-lit);
-    font-family:var(--display); overflow:hidden;
-    -webkit-font-smoothing:antialiased; touch-action:manipulation;
-    -webkit-tap-highlight-color:transparent;
-    -webkit-user-select:none; user-select:none; -webkit-touch-callout:none;
-  }
-  #stage{position:fixed; inset:0; overflow:hidden}
-  canvas{position:absolute; inset:0; width:100%; height:100%; display:block}
-
-  /* ---- telemetry bar ---- */
-  #hud{
-    position:absolute; top:0; left:0; right:0; z-index:2;
-    display:flex; flex-wrap:wrap; align-items:flex-start; gap:12px 28px;
-    padding:18px 20px; pointer-events:none;
-    padding-top:max(18px, env(safe-area-inset-top));
-    padding-left:max(20px, env(safe-area-inset-left));
-    padding-right:max(20px, env(safe-area-inset-right));
-    font-family:var(--mono); font-size:11px; letter-spacing:.14em;
-  }
-  .read{display:flex; flex-direction:column; gap:3px}
-  .read .k{color:var(--slate); font-size:9px; letter-spacing:.24em; white-space:nowrap}
-  .read .v{
-    font-size:22px; line-height:1; color:var(--ice);
-    font-variant-numeric:tabular-nums; font-weight:500;
-  }
-  #score .v{color:var(--flare)}
-  #combo{margin-left:auto; align-items:flex-end; opacity:0; transition:opacity .18s}
-  #combo.on{opacity:1}
-  #combo .v{color:var(--sodium)}
-  #shieldBadge{display:none}
-  #shieldBadge.on{display:flex}
-  #shieldBadge .v{color:#6FE3FF; letter-spacing:.12em}
-  #shieldBadge.hit .v{color:var(--danger)}
-  #shieldBadge.empty .v{color:var(--slate)}
-  /* game over: what you picked up this run */
-  /* victory: the game-over panel, in gold */
-  #over.win .eyebrow{color:#FFD24C}
-  #over.win .final{color:#FFD24C; text-shadow:0 0 24px rgba(255,210,76,.45)}
-  .winLine{font-family:var(--mono); font-size:11px; letter-spacing:.18em; color:#FFE9A8; margin:-6px 0 18px}
-  #overBuffs{margin:18px 0 0}
-  #overBuffs .diffLabel{margin-top:0}
-  #overBuffs .list{display:flex; flex-wrap:wrap; justify-content:center; gap:6px}
-  #overBuffs .chip{
-    font-family:var(--mono); font-size:10px; letter-spacing:.14em;
-    border:1px solid currentColor; padding:5px 8px;
-  }
-  #mute,#pause{
-    pointer-events:auto; margin-left:14px; align-self:center; min-height:44px; min-width:44px;
-    background:transparent; border:1px solid var(--line); color:var(--slate);
-    font-family:var(--mono); font-size:10px; letter-spacing:.18em;
-    padding:7px 10px; cursor:pointer; transition:color .15s,border-color .15s;
-  }
-  #mute:hover,#mute:focus-visible,#pause:hover,#pause:focus-visible{color:var(--ice); border-color:var(--slate)}
-  #mute:focus-visible,#pause:focus-visible{outline:2px solid var(--sodium); outline-offset:2px}
-  #mute.off{color:var(--ice); border-color:rgba(168,203,230,.45)}
-  /* sound + pause: their own corner, so the readouts can never push them
-     out of the top right */
-  #ctl{
-    position:absolute; top:max(14px, env(safe-area-inset-top)); right:max(14px, env(safe-area-inset-right));
-    display:flex; flex-direction:column; align-items:flex-end; gap:6px;
-  }
-  #hud{padding-right:calc(max(14px, env(safe-area-inset-right)) + 136px)}
-  #ctl #mute,#ctl #pause{margin:0; align-self:auto}
-  #mute{width:128px; padding:0 6px}
-  #pause{font-size:12px; letter-spacing:0}
-  /* the top bar sits above the menus so the sound button is always
-     reachable; its readouts only matter during a run */
-  #hud{z-index:4}
-  #stage:not(.playing) #hud .read{visibility:hidden}
-  #pausePanel{max-width:280px; padding:26px 24px 22px}
-  #pausePanel .menuBtn{display:block; margin:12px auto 0}
-  #pausePanel .prompt{margin-top:6px; border:1px solid rgba(255,154,60,.55)}
-  .menuBtn{
-    font-family:var(--mono); font-size:10px; letter-spacing:.22em;
-    color:var(--slate-lit); background:transparent; border:1px solid var(--line);
-    padding:9px 14px; min-height:44px; margin-top:10px; cursor:pointer;
-  }
-  .menuBtn:hover{color:var(--ice); border-color:var(--slate)}
-  .menuBtn:focus-visible{outline:2px solid var(--sodium); outline-offset:2px}
-
-  /* ---- overlay panels ---- */
-  #overlay{
-    position:absolute; inset:0; z-index:3; display:grid; place-items:center;
-    padding:20px; pointer-events:none; overflow-y:auto;
-    padding:max(72px, calc(env(safe-area-inset-top) + 54px)) max(20px, env(safe-area-inset-right))
-            max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
-  }
-  .panel{
-    position:relative; width:min(430px,100%); padding:38px 40px 34px;
-    backdrop-filter:blur(3px);
-    text-align:center; pointer-events:auto;
-    /* each screen scrolls itself. The overlay around it ignores touches (so
-       taps reach the game), and iPhone won't scroll an area you can't
-       touch -- so the panel, which you can, is the scroll box */
-    max-height:calc(100vh - 92px); max-height:calc(100dvh - 92px);
-    overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch;
-    touch-action:pan-y;
-  }
-  /* close button: pinned to the top-right corner while the list scrolls */
-  .closeX{
-    position:sticky; top:-26px; z-index:2; display:block; margin:-26px -26px 0 auto;
-    width:44px; height:44px; padding:0; cursor:pointer;
-    font-family:var(--mono); font-size:18px; line-height:44px;
-    color:var(--ice); background:rgba(10,14,26,.92); border:1px solid var(--line);
-  }
-  .closeX:hover{border-color:var(--slate)}
-  .closeX:focus-visible{outline:2px solid var(--sodium); outline-offset:2px}
-  /* technical bracket corners, not a card. Drawn as the panel's own
-     background (not positioned pseudo-elements), so they always sit on the
-     panel's visible corners -- even while its contents scroll */
-  .panel{
-    --brk:linear-gradient(var(--slate),var(--slate));
-    background:
-      var(--brk) left top / 26px 1px no-repeat, var(--brk) left top / 1px 26px no-repeat,
-      var(--brk) right bottom / 26px 1px no-repeat, var(--brk) right bottom / 1px 26px no-repeat,
-      rgba(10,14,26,.82);
-  }
-  .eyebrow{
-    font-family:var(--mono); font-size:10px; letter-spacing:.34em;
-    color:var(--slate); margin:0 0 16px;
-  }
-  h1{
-    font-family:var(--display); font-weight:700; font-size:66px; line-height:.9;
-    letter-spacing:.14em; margin:0 0 4px; color:var(--flare);
-    text-wrap:balance;
-  }
-  .rule{height:1px; background:var(--line); margin:20px 0}
-  .blurb{
-    font-size:14px; line-height:1.65; font-weight:300; color:var(--slate-lit);
-    max-width:34ch; margin:0 auto;
-  }
-  .keys{display:flex; justify-content:center; gap:8px; margin-top:22px; flex-wrap:wrap}
-  .key{
-    font-family:var(--mono); font-size:10px; letter-spacing:.16em;
-    color:var(--ice); border:1px solid var(--line); padding:6px 10px;
-  }
-  .diffLabel{
-    font-family:var(--mono); font-size:9px; letter-spacing:.24em;
-    color:var(--slate); margin:22px 0 8px;
-  }
-  .diffs{display:flex; justify-content:center; gap:10px; flex-wrap:wrap}
-  .diff{
-    font-family:var(--mono); font-size:11px; letter-spacing:.14em;
-    color:var(--slate-lit); background:transparent; border:1px solid var(--line);
-    padding:11px 16px; min-height:44px; cursor:pointer; transition:color .15s,border-color .15s;
-  }
-  .diff:hover{color:var(--ice); border-color:var(--slate)}
-  .diff:focus-visible{outline:2px solid var(--sodium); outline-offset:2px}
-  .diff[aria-pressed="true"]{color:var(--sodium); border-color:var(--sodium)}
-  .diff[data-diff="extreme"]{color:hsl(280,75%,72%); border-color:hsl(280,45%,42%)}
-  .diff[data-diff="extreme"]:hover{color:#fff; border-color:hsl(280,80%,62%)}
-  .diff[data-diff="extreme"][aria-pressed="true"]{
-    color:#fff; border-color:hsl(280,90%,68%);
-    animation:extremeHue 4s linear infinite;
-  }
-  @keyframes extremeHue{to{filter:hue-rotate(360deg)}}
-  .prompt{
-    font-family:var(--mono); font-size:11px; letter-spacing:.26em;
-    color:var(--sodium); margin:26px 0 0;
-    background:none; border:none; padding:12px 16px; min-height:44px;
-    cursor:pointer;
-  }
-  .prompt:focus-visible{outline:2px solid var(--sodium); outline-offset:3px}
-  .bestLine{
-    font-family:var(--mono); font-size:11px; letter-spacing:.2em;
-    color:var(--slate); margin:20px 0 0;
-  }
-  .bestLine span{color:var(--sodium); font-weight:500; font-size:13px}
-  .final{
-    font-family:var(--mono); font-size:64px; line-height:1; font-weight:500;
-    color:var(--flare); font-variant-numeric:tabular-nums; margin:0;
-  }
-  .stats{
-    display:grid; grid-template-columns:repeat(2,1fr); gap:1px;
-    background:var(--line); border:1px solid var(--line); margin-top:24px;
-  }
-  .stat{
-    background:var(--deep); padding:12px 14px; text-align:left;
-    display:flex; flex-direction:column; gap:5px;
-  }
-  .stat .k{font-family:var(--mono); font-size:9px; letter-spacing:.2em; color:var(--slate)}
-  .stat .v{
-    font-family:var(--mono); font-size:17px; color:var(--ice);
-    font-variant-numeric:tabular-nums;
-  }
-  .stat.best .v{color:var(--sodium)}
-  /* play offline: a real button. On Android it installs the game; on
-     iPhone (where sites can't) it opens a short how-to */
-  .installBtn{
-    font-family:var(--mono); font-size:10px; letter-spacing:.22em;
-    color:var(--ice); background:transparent; border:1px solid rgba(168,203,230,.45);
-    padding:9px 14px; min-height:44px; margin-top:16px; cursor:pointer;
-  }
-  .installBtn:hover{border-color:var(--ice)}
-  .installBtn:focus-visible{outline:2px solid var(--sodium); outline-offset:2px}
-  .steps{list-style:none; margin:18px 0 6px; padding:0; text-align:left; display:flex; flex-direction:column; gap:8px}
-  .steps li{display:flex; gap:12px; align-items:center; padding:12px; border:1px solid var(--line); background:var(--deep);
-    font-family:var(--mono); font-size:11px; line-height:1.5; letter-spacing:.06em; color:var(--slate-lit)}
-  .steps .num{flex:0 0 22px; height:22px; line-height:22px; text-align:center; border:1px solid var(--ice); color:var(--ice); font-size:11px}
-  .steps b{color:var(--flare); font-weight:500}
-  .steps svg{flex:0 0 auto; width:20px; height:24px; vertical-align:middle}
-  .stepsNote{font-family:var(--mono); font-size:10px; letter-spacing:.06em; color:var(--slate); line-height:1.6; margin:10px 0 0}
-  /* achievements: a button on the title / game-over screens, a list
-     panel, and a banner that drops in when one is earned */
-  .achBtn{
-    font-family:var(--mono); font-size:10px; letter-spacing:.22em;
-    color:#FFD24C; background:transparent; border:1px solid rgba(255,210,76,.45);
-    padding:9px 14px; min-height:44px; margin-top:16px; cursor:pointer;
-  }
-  .achBtn:hover{border-color:#FFD24C}
-  .achBtn:focus-visible{outline:2px solid var(--sodium); outline-offset:2px}
-  #achList{display:flex; flex-direction:column; gap:6px; margin:18px 0 6px; text-align:left}
-  .ach{display:flex; gap:12px; align-items:center; padding:10px 12px; border:1px solid var(--line);
-    border-left:3px solid #FFD24C; background:rgba(255,210,76,.06)}
-  .ach .ico{font-size:18px; width:22px; text-align:center; color:#FFD24C}
-  .ach .txt{flex:1 1 auto; min-width:0}
-  .ach .n{font-family:var(--mono); font-size:11px; letter-spacing:.12em; color:var(--flare)}
-  .ach .d{font-family:var(--mono); font-size:10px; letter-spacing:.06em; color:var(--slate-lit); margin-top:3px}
-  .ach .tag{font-family:var(--mono); font-size:9px; letter-spacing:.18em; color:#FFD24C; white-space:nowrap}
-  .ach.locked{border-left-color:var(--line); background:var(--deep)}
-  .ach.locked .ico{color:var(--slate)}
-  .ach.locked .n{color:var(--slate-lit)}
-  .ach.locked .d{color:var(--slate)}
-  .ach.locked .tag{color:var(--slate)}
-  .achBar{height:3px; background:var(--line); margin:10px auto 0; max-width:200px}
-  .achBar i{display:block; height:100%; background:#FFD24C}
-  #achToast{
-    position:absolute; left:50%; top:64px; z-index:4; transform:translate(-50%,-140%);
-    pointer-events:none; opacity:0; transition:transform .35s cubic-bezier(.2,.7,.3,1), opacity .35s;
-    background:rgba(10,14,26,.92); border:1px solid #FFD24C; padding:10px 16px; text-align:center;
-    font-family:var(--mono); white-space:nowrap; box-shadow:0 0 24px rgba(255,210,76,.25);
-  }
-  #achToast.show{transform:translate(-50%,0); opacity:1}
-  @media (prefers-reduced-motion:reduce){ #achToast{transition:opacity .2s} }
-  #achToast .k{font-size:9px; letter-spacing:.3em; color:#FFD24C}
-  #achToast .n{font-size:13px; letter-spacing:.14em; color:var(--flare); margin-top:4px}
-  /* dev mode: a toggle under the difficulty picker that reveals god mode
-     and a level (planet) picker */
-  #devBox{margin-top:16px}
-  /* title: best + achievements on one row, offline + dev mode on the next,
-     so the whole menu fits a phone screen without scrolling */
-  .moreRow{display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:10px 14px; margin-top:12px}
-  .moreRow .bestLine,.moreRow .achBtn,.moreRow .installBtn,.moreRow #devBox{margin:0}
-  .moreRow #devBox:has(#devTools:not(.hidden)){flex-basis:100%}
-  /* the click/space/tap hint is for keyboards and mice, not touch screens */
-  @media (pointer:coarse){ #title .keys{display:none} }
-  .devToggle{
-    font-family:var(--mono); font-size:10px; letter-spacing:.22em;
-    color:var(--slate); background:transparent; border:1px dashed var(--line);
-    padding:8px 14px; min-height:44px; cursor:pointer;
-  }
-  .devToggle[aria-pressed="true"]{color:#7CFFC2; border:1px solid #7CFFC2}
-  .devToggle:focus-visible,.devOpt:focus-visible{outline:2px solid var(--sodium); outline-offset:2px}
-  #devTools{margin-top:8px; padding:8px; border:1px dashed rgba(124,255,194,.35)}
-  .devRow{display:flex; gap:8px}
-  .devOpt{
-    flex:1 1 0; min-width:0; min-height:44px; padding:10px 6px;
-    font-family:var(--mono); font-size:10px; letter-spacing:.06em; white-space:nowrap;
-    color:var(--slate-lit); background:transparent; border:1px solid var(--line); cursor:pointer;
-  }
-  .devOpt[aria-pressed="true"]{color:#7CFFC2; border-color:#7CFFC2; background:rgba(124,255,194,.08)}
-  .devOpt:disabled{cursor:default}
-  .lvlPick{display:flex; align-items:center; gap:8px; margin-top:8px; transition:opacity .15s}
-  .lvlPick.off{opacity:.3}
-  .lvlPick .devOpt{flex:0 0 48px; font-size:14px}
-  .lvlRead{flex:1; display:flex; flex-direction:column; align-items:center; gap:5px; min-width:0}
-  .lvlRead .k{font-family:var(--mono); font-size:9px; letter-spacing:.22em; color:var(--slate)}
-  .lvlRead .v{
-    display:flex; align-items:center; gap:7px; font-weight:700; font-size:15px;
-    letter-spacing:.1em; color:var(--ice); white-space:nowrap;
-  }
-  .lvlRead .swatch{width:14px; height:14px; border-radius:50%; flex:none}
-  #devTag .v{color:#7CFFC2; font-size:13px; letter-spacing:.1em}
-  .hidden{display:none}
-  /* the run's next action comes first; everything else sits below it */
-  .blurb b{color:var(--flare); font-weight:500}
-  .playBtn{border:1px solid rgba(255,154,60,.55); margin-top:16px; padding:12px 22px}
-  .more{margin-top:18px; padding-top:4px; border-top:1px solid var(--line)}
-  .more .stats{margin-top:16px}
-  .overSum{font-family:var(--mono); font-size:11px; letter-spacing:.18em; color:var(--slate-lit); margin:10px 0 0}
-  .final + .winLine{margin-top:8px}
-  #title{align-self:end; margin-bottom:4vh}
-  #title h1{animation:rise .7s cubic-bezier(.2,.7,.3,1) both}
-  #title .eyebrow{animation:rise .7s .06s cubic-bezier(.2,.7,.3,1) both}
-  #title .blurb,#title .diffLabel,#title .diffs,#title .more{animation:rise .7s .12s cubic-bezier(.2,.7,.3,1) both}
-  @keyframes rise{from{opacity:0; transform:translateY(10px)} to{opacity:1; transform:none}}
-  .blink{animation:blink 1.5s steps(2,end) infinite}
-  @keyframes blink{50%{opacity:.25}}
-  @media (prefers-reduced-motion:reduce){
-    *{animation:none !important}
-  }
-  /* short screens (small phones, landscape): tighten spacing, never shrink
-     the buttons */
-  @media (max-height:700px){
-    .panel{padding-top:24px; padding-bottom:20px}
-    .eyebrow{margin-bottom:10px}
-    h1{font-size:44px}
-    .rule{margin:12px 0}
-    .blurb{font-size:13px; line-height:1.5}
-    .diffLabel{margin:12px 0 6px}
-    .diffs{gap:8px}
-    .final{font-size:46px}
-    #title{margin-bottom:0; align-self:center}
-  }
-  @media (max-height:460px){
-    #title .eyebrow,#title .rule{display:none}
-    h1{font-size:34px}
-    .blurb{max-width:48ch}
-    .panel{width:min(560px,100%)}
-    .playBtn{margin-top:10px}
-  }
-  @media (max-width:520px){
-    h1{font-size:50px} .panel{padding:30px 26px} .final{font-size:52px}
-    .read .v{font-size:19px}
-    #mute{margin-left:6px; padding:6px 8px}
-    #hud{
-      gap:10px 14px; padding:14px;
-      padding-top:max(14px, env(safe-area-inset-top));
-      padding-left:max(14px, env(safe-area-inset-left));
-      padding-right:calc(max(14px, env(safe-area-inset-right)) + 136px);
-    }
-  }
-</style>
+<link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <div id="stage">
@@ -491,9 +158,22 @@
   </div>
 </div>
 
+<script src="balance.js"></script>
+<script src="runtime.js"></script>
 <script>
 (() => {
   'use strict';
+  const {
+    DIFF, UFO_DIFF, UFO_SCALE, DEBRIS_HEAVY, lerp, SHIELD_DIFF,
+    SHIELD_CAP, SLOW_DIFF, SLOW_TIME, SLOW_SCALE, SLOW_AFTER_PLANET, PLANET_CLEAR_TIME,
+    PLANET_GRACE, BOSS_DIFF, BOSS_DELAY, BOSS_ARRIVE, BEAM_BURN, ENRAGE,
+    LASER_CHARGE, LASER_BOOM, LASER_END, LAND_TIME, LAND_HOLD, BOSS_BONUS,
+    SHIELD_BONUS, PLANET_STAGES, SPARK_PROGRESS, STAGE_PACE, STAGE_THRESH, stageFor,
+    BG_DIFF, SPEED, SNAG, SNAG_SPACING
+  } = OrbitBalance;
+  const testing = /[?&]test\b/.test(location.search);
+  const saves = OrbitRuntime.storage(testing);
+  const clock = OrbitRuntime.clock(update);
   const cv = document.getElementById('field');
   const ctx = cv.getContext('2d', { alpha: false });
   const REDUCE = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -549,12 +229,22 @@
   }));
 
   function resize() {
+    const oldX = cx, oldY = cy, oldScale = u;
+    const hadSize = W > 0 && H > 0;
+    if (!cv.clientWidth || !cv.clientHeight) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     W = cv.clientWidth; H = cv.clientHeight;
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     cx = W / 2; cy = state === 'menu' ? H * 0.38 : H / 2;
     u = Math.max(0.42, Math.min(W, H) / 700);
+    if (hadSize) {
+      const ratio = u / oldScale;
+      OrbitRuntime.reframe(oldX, oldY, cx, cy, ratio,
+        [debris, shots, ufos, parts, floats, player.trail, novas, [boss, moon]]);
+      shipRad *= ratio;
+      shake *= ratio;
+    }
     R_PLANET = 50 * u; R_ORBIT = 152 * u; SHIP = 9 * u;
     spawnR = Math.hypot(W, H) / 2 + 50;
     const maxR = Math.hypot(W, H) * 0.9;
@@ -1014,40 +704,6 @@
     }
   });
 
-  /* ---------- difficulty ---------- */
-  // "normal" matches the game's original, un-tuned numbers exactly.
-  const DIFF = {
-    easy:   { label: 'EASY',   speedBase: 92,  speedRamp: 1.6, speedCap: 240, cadenceBase: 1.45, cadenceFloor: 0.42, cadenceRamp: 0.008, dualAt: 65, dualChance: 0.18, initialDelay: 1.8 },
-    normal: { label: 'NORMAL', speedBase: 108, speedRamp: 2.3, speedCap: 300, cadenceBase: 1.25, cadenceFloor: 0.34, cadenceRamp: 0.011, dualAt: 48, dualChance: 0.28, initialDelay: 1.5 },
-    hard:   { label: 'HARD',   speedBase: 122, speedRamp: 2.7, speedCap: 330, cadenceBase: 0.82, cadenceFloor: 0.15, cadenceRamp: 0.018, dualAt: 14, dualChance: 0.5, initialDelay: 0.9 },
-    extreme:{ label: 'EXTREME',speedBase: 138, speedRamp: 3.2, speedCap: 380, cadenceBase: 0.55, cadenceFloor: 0.09, cadenceRamp: 0.024, dualAt: 5,  dualChance: 0.62, initialDelay: 0.6 },
-  };
-  // UFOs: a turret-style hazard that hovers, charges up, then fires a
-  // straight shot at wherever the ship was the instant it finished
-  // charging. spawnEvery/fireEvery are [min,max] second ranges.
-  const UFO_DIFF = {
-    easy:    { spawnEvery: [22, 30], chargeTime: 0.75, shotSpeed: 165, fireEvery: [3.2, 4.2], lifespan: 9,  maxAlive: 1 },
-    normal:  { spawnEvery: [16, 24], chargeTime: 0.6,  shotSpeed: 195, fireEvery: [2.6, 3.6], lifespan: 11, maxAlive: 1 },
-    hard:    { spawnEvery: [10, 16], chargeTime: 0.48, shotSpeed: 230, fireEvery: [2.0, 2.8], lifespan: 13, maxAlive: 2 },
-    extreme: { spawnEvery: [6, 10],  chargeTime: 0.38, shotSpeed: 260, fireEvery: [1.5, 2.2], lifespan: 15, maxAlive: 3 },
-  };
-  // UFO escalation: more sightings the further out you get. Each tier has
-  // a start (planet 1) and end (planet 20) and moves smoothly between them.
-  //   aliveEnd  -- most UFOs on screen at once by planet 20 (starts at UFO_DIFF.maxAlive)
-  //   rate      -- [start, end] fire budget: max UFO shots per second, ALL
-  //                UFOs combined. This is the hard ceiling that keeps it
-  //                fair -- more UFOs means more angles, never more shots
-  //   inFlight  -- [start, end] most UFO shots in the air (or charging) at once
-  // Then the budget shrinks by up to 40% while lots of debris is inbound,
-  // so a heavy asteroid wave and a heavy volley never stack.
-  const UFO_SCALE = {
-    easy:    { aliveEnd: 3, rate: [0.35, 0.8], inFlight: [2, 3] },
-    normal:  { aliveEnd: 4, rate: [0.45, 1.1], inFlight: [2, 4] },
-    hard:    { aliveEnd: 5, rate: [0.85, 1.6], inFlight: [3, 5] },
-    extreme: { aliveEnd: 6, rate: [1.6,  2.4], inFlight: [4, 6] },
-  };
-  const DEBRIS_HEAVY = 16;        // this much inbound debris counts as "full pressure"
-  const lerp = (a, b, k) => a + (b - a) * k;
   function ufoPlan() {
     const sc = UFO_SCALE[difficulty], uc = UFO_DIFF[difficulty];
     // spread across the planets, leaning slightly early, so each extra UFO
@@ -1071,119 +727,10 @@
     };
   }
   let ufoGapT = 0;                // global cooldown between any two UFOs starting to charge
-  // average seconds between shield pickups -- more frequent on harder
-  // tiers, since there's more to survive and more UFOs to eat a hit from
-  const SHIELD_DIFF = { easy: 26, normal: 22, hard: 17, extreme: 13 };
-  // shields stack: each pickup adds a layer (up to shieldMax()) and each hit
-  // peels exactly one off -- see shieldAbsorb.
-  // most shield layers you can hold, by difficulty
-  const SHIELD_CAP = { easy: 2, normal: 2, hard: 3, extreme: 4 };
   const shieldMax = () => SHIELD_CAP[difficulty];
-  // slow motion: an hourglass pickup that slows every hazard (not the ship)
-  // for SLOW_TIME seconds, then eases time back to full speed
-  const SLOW_DIFF = { easy: 32, normal: 28, hard: 24, extreme: 20 };
-  const SLOW_TIME = 3, SLOW_SCALE = 0.4;
-  const SLOW_AFTER_PLANET = 8;
-  const PLANET_CLEAR_TIME = 1.0;   // s: a new planet clears hazards this close (in travel time) to the orbit
-  const PLANET_GRACE = 0.6;        // s: hits ignored right after a new planet   // seconds: no hourglass spawns this soon after a new planet
-
-  // The finale. A few seconds after the planet reaches its final form, the
-  // UFOs' mothership arrives and parks above the orbit. You can't shoot it:
-  // the planet is charging a cannon, and you have to outlast the mothership
-  // until the charge is full (time: seconds). Its four turrets charge and
-  // fire aimed shots like the UFOs do, and every few seconds it paints a red
-  // arc on the orbit where you're heading and then burns it with a beam --
-  // flip away before it fires. Halfway through it gets angrier: everything
-  // comes faster. When the charge is full the planet fires a giant laser,
-  // the mothership blows apart, and your ship flies down and lands.
-  // fireEvery/beamEvery are [min,max] second ranges; arc is the beam's
-  // half-width in radians; cadence stretches the gap between debris.
-  const BOSS_DIFF = {
-    easy:    { time: 45, fireEvery: [2.8, 3.8], beamEvery: [6.5, 8.5], warn: 1.4,  arc: 0.42, cadence: 2.2 },
-    normal:  { time: 60, fireEvery: [2.2, 3.2], beamEvery: [5, 7],     warn: 1.15, arc: 0.48, cadence: 1.9 },
-    hard:    { time: 60, fireEvery: [1.7, 2.5], beamEvery: [4, 5.5],   warn: 1.0,  arc: 0.52, cadence: 1.7 },
-    extreme: { time: 70, fireEvery: [1.3, 1.9], beamEvery: [3.2, 4.5], warn: 0.85, arc: 0.56, cadence: 1.5 },
-  };
-  const BOSS_DELAY = 8, BOSS_ARRIVE = 3.2, BEAM_BURN = 0.7, ENRAGE = 0.75;
-  const LASER_CHARGE = 0.9, LASER_BOOM = 2.0, LASER_END = 3.8, LAND_TIME = 4.2, LAND_HOLD = 2.2;
-  const BOSS_BONUS = 2500, SHIELD_BONUS = 500;
-
-  // planet progression: the planet visibly transforms through 20 stages the
-  // longer you survive -- geological, then crystalline/bioluminescent, then
-  // cosmic, then stellar/mythic. Rings, moons, and a pulsing corona unlock
-  // progressively alongside the palette, so later stages don't just look
-  // different, they look genuinely more elaborate. Same 20-stage ladder on
-  // every difficulty -- only the pace differs (see STAGE_THRESH below).
-  const PLANET_STAGES = [
-    { label: 'DORMANT',       core: '#6E5C37', mid: '#3A3324', edge: '#141A2B', limb: 'rgba(168,203,230,.22)', seam: 'rgba(110,92,55,.5)',  glow: 0,  rings: 0, moons: 0, corona: 0 },
-    { label: 'STIRRING',      core: '#7A6E5A', mid: '#443F33', edge: '#141522', limb: 'rgba(168,203,230,.26)', seam: 'rgba(130,120,95,.5)', glow: 2,  rings: 0, moons: 0, corona: 0 },
-    { label: 'WARMING',       core: '#A56B3C', mid: '#4E2C17', edge: '#160F0A', limb: 'rgba(255,170,90,.26)',  seam: 'rgba(165,107,60,.52)',glow: 4,  rings: 0, moons: 0, corona: 0 },
-    { label: 'IGNITING',      core: '#C97A3C', mid: '#5A2E16', edge: '#160E0A', limb: 'rgba(255,154,60,.28)',  seam: 'rgba(201,122,60,.55)',glow: 7,  rings: 0, moons: 0, corona: 0 },
-    { label: 'SMOLDERING',    core: '#E06A34', mid: '#7A2410', edge: '#180805', limb: 'rgba(255,110,60,.32)',  seam: 'rgba(224,106,52,.58)',glow: 9,  rings: 0, moons: 0, corona: 0 },
-    { label: 'MOLTEN',        core: '#FFB25C', mid: '#B33A1E', edge: '#210A06', limb: 'rgba(255,120,60,.4)',   seam: 'rgba(255,178,92,.6)', glow: 12, rings: 0, moons: 0, corona: 0 },
-    { label: 'CRACKING',      core: '#FF9E6B', mid: '#9C3A5C', edge: '#1C0A18', limb: 'rgba(255,140,120,.42)', seam: 'rgba(120,220,220,.4)',glow: 14, rings: 1, moons: 0, corona: 0 },
-    { label: 'CRYSTALLIZING', core: '#7EE8D8', mid: '#2C7A82', edge: '#0A1E24', limb: 'rgba(126,232,216,.42)', seam: 'rgba(180,255,240,.5)',glow: 15, rings: 1, moons: 0, corona: 0 },
-    { label: 'LUMINOUS',      core: '#8CFFB0', mid: '#1F9E6E', edge: '#062018', limb: 'rgba(140,255,176,.45)', seam: 'rgba(200,255,220,.55)',glow:16, rings: 1, moons: 1, corona: 0 },
-    { label: 'ELECTRIC',      core: '#9EC6FF', mid: '#3A4FCF', edge: '#0A0E2A', limb: 'rgba(158,198,255,.48)', seam: 'rgba(220,230,255,.55)',glow:17, rings: 1, moons: 2, corona: 0 },
-    { label: 'NEBULOUS',      core: '#D89CFF', mid: '#6E2FA8', edge: '#180A28', limb: 'rgba(216,156,255,.5)',  seam: 'rgba(240,210,255,.55)',glow:18, rings: 2, moons: 2, corona: 0 },
-    { label: 'AURORIC',       core: '#B8FFD9', mid: '#3FA87A', edge: '#0C2418', limb: 'rgba(184,255,217,.5)',  seam: 'rgba(190,140,255,.5)',glow: 19, rings: 2, moons: 2, corona: 1 },
-    { label: 'PRISMATIC',     core: '#FFC2E8', mid: '#8C5FD9', edge: '#180F2E', limb: 'rgba(255,194,232,.5)',  seam: 'rgba(160,200,255,.55)',glow:20, rings: 2, moons: 3, corona: 1 },
-    { label: 'RADIANT',       core: '#FFEFB0', mid: '#E0A93C', edge: '#241708', limb: 'rgba(255,239,176,.55)', seam: 'rgba(255,220,140,.6)',glow: 22, rings: 2, moons: 3, corona: 2 },
-    { label: 'STELLAR',       core: '#FFFDE8', mid: '#FFC94C', edge: '#2A1C08', limb: 'rgba(255,253,232,.58)', seam: 'rgba(255,220,140,.62)',glow:24, rings: 3, moons: 3, corona: 2 },
-    { label: 'SUPERNOVA',     core: '#FFF2D6', mid: '#FF6A3C', edge: '#2A0A06', limb: 'rgba(255,140,90,.6)',   seam: 'rgba(255,220,180,.65)',glow:27, rings: 3, moons: 3, corona: 3 },
-    { label: 'CELESTIAL',     core: '#E8EBFF', mid: '#5A6FE0', edge: '#0A0C24', limb: 'rgba(180,190,255,.6)',  seam: 'rgba(230,235,255,.65)',glow:29, rings: 3, moons: 4, corona: 3 },
-    { label: 'EMPYREAN',      core: '#FFF6D0', mid: '#FFD24C', edge: '#241A06', limb: 'rgba(255,236,160,.62)', seam: 'rgba(255,246,208,.68)',glow:31, rings: 3, moons: 4, corona: 4 },
-    { label: 'TRANSCENDENT',  core: '#F2E9FF', mid: '#8C5FD9', edge: '#1A0F2E', limb: 'rgba(200,150,255,.55)', seam: 'rgba(230,200,255,.68)',glow:34, rings: 4, moons: 4, corona: 4 },
-    { label: 'ASCENDANT',     core: '#FFFFFF', mid: '#C9A8FF', edge: '#140A28', limb: 'rgba(255,255,255,.65)', seam: 'rgba(255,220,255,.72)',glow:38, rings: 4, moons: 5, corona: 5 },
-  ];
-  // Stages track how long you've survived, not raw score: score snowballs
-  // with the spark multiplier, which made early stages fly by every few
-  // seconds for anyone chaining sparks. "Progress" is seconds alive plus a
-  // small bonus per spark caught, so good play still speeds things up, but
-  // only by a bit. On NORMAL each stage costs ~24s of progress at first,
-  // stretching to ~42s near the top, so the final form lands around the
-  // 8-10 minute mark: a real achievement, but within reach. EASY stretches
-  // the ladder a little; HARD and EXTREME shrink it, since their runs are
-  // shorter and far more intense.
-  const SPARK_PROGRESS = 1;   // seconds of progress per spark caught
-  const STAGE_PACE = { easy: 1.1, normal: 1, hard: 0.85, extreme: 0.75 };
-  function buildThresholds(pace) {
-    const n = PLANET_STAGES.length - 1; // 19 gaps
-    const th = [0];
-    let cum = 0;
-    for (let i = 0; i < n; i++) {
-      cum += (24 + 18 * (i / (n - 1))) * pace;
-      th.push(Math.round(cum));
-    }
-    return th;
-  }
-  const STAGE_THRESH = {
-    easy:    buildThresholds(STAGE_PACE.easy),
-    normal:  buildThresholds(STAGE_PACE.normal),
-    hard:    buildThresholds(STAGE_PACE.hard),
-    extreme: buildThresholds(STAGE_PACE.extreme),
-  };
-  function stageFor(diff, s) {
-    const th = STAGE_THRESH[diff];
-    let idx = 0;
-    for (let i = 1; i < th.length; i++) if (s >= th[i]) idx = i;
-    return idx;
-  }
-
-  // ambient backdrop: EXTREME's psychedelic blobs, generalized so every
-  // difficulty gets a version of it, scaled to stay "appealing, not
-  // overwhelming" on the easier tiers. extreme's numbers here reproduce
-  // its original, already-shipped look exactly (all multipliers at 1).
-  const BG_DIFF = {
-    easy:    { blobs: 3, sat: 55, lightIn: 48, lightOut: 42, alpha: 0.24, hueSpeedMul: 0.4, radiusMul: 0.8,  driftMul: 0.55, vigIn: 0.5,  vigMid: 0.22 },
-    normal:  { blobs: 4, sat: 72, lightIn: 55, lightOut: 48, alpha: 0.34, hueSpeedMul: 0.6, radiusMul: 0.88, driftMul: 0.7,  vigIn: 0.55, vigMid: 0.24 },
-    hard:    { blobs: 5, sat: 88, lightIn: 60, lightOut: 52, alpha: 0.44, hueSpeedMul: 0.8, radiusMul: 0.95, driftMul: 0.85, vigIn: 0.58, vigMid: 0.25 },
-    extreme: { blobs: 6, sat: 95, lightIn: 62, lightOut: 55, alpha: 0.5,  hueSpeedMul: 1,   radiusMul: 1,    driftMul: 1,    vigIn: 0.6,  vigMid: 0.25 },
-  };
-
   let difficulty = 'normal';
   try {
-    const saved = localStorage.getItem('orbit.difficulty');
+    const saved = saves.getItem('orbit.difficulty');
     if (saved && DIFF[saved]) difficulty = saved;
   } catch (e) {}
 
@@ -1191,7 +738,7 @@
   function setDifficulty(id) {
     if (!DIFF[id]) return;
     difficulty = id;
-    try { localStorage.setItem('orbit.difficulty', id); } catch (e) {}
+    try { saves.setItem('orbit.difficulty', id); } catch (e) {}
     diffButtons.forEach((b) => {
       const on = b.dataset.diff === id;
       b.setAttribute('aria-pressed', String(on));
@@ -1204,10 +751,10 @@
   /* ---------- state ---------- */
   let state = 'menu';        // menu | play | finale | over
   let best = 0;
-  try { best = parseInt(localStorage.getItem('orbit.best') || '0', 10) || 0; } catch (e) {}
+  try { best = parseInt(saves.getItem('orbit.best') || '0', 10) || 0; } catch (e) {}
   // buffs (planet upgrades) collected this run, and across every run
   let buffCount = 0, buffsAllTime = 0;
-  try { buffsAllTime = parseInt(localStorage.getItem('orbit.buffs') || '0', 10) || 0; } catch (e) {}
+  try { buffsAllTime = parseInt(saves.getItem('orbit.buffs') || '0', 10) || 0; } catch (e) {}
 
   const player = { a: -Math.PI / 2, dir: 1, trail: [] };
   let debris = [], sparks = [], parts = [], floats = [], ufos = [], shots = [];
@@ -1221,7 +768,6 @@
   // finale: the mothership fight, then the planet laser and the landing
   let boss = null, bossDelay = BOSS_DELAY, land = null, won = false, shipRad = 0;
 
-  const SPEED = 2.15;        // rad/s
 
   /* ---------- planet rewards ---------- */
   // Every new planet pays out: a shockwave from the planet sweeps the screen
@@ -1292,7 +838,7 @@
     buffCount++;
     if (!devRun) {
       buffsAllTime++;
-      try { localStorage.setItem('orbit.buffs', String(buffsAllTime)); } catch (e) {}
+      try { saves.setItem('orbit.buffs', String(buffsAllTime)); } catch (e) {}
     }
     if (it.id === 'patch') {
       shields = Math.min(shieldMax(), shields + 1);
@@ -1331,6 +877,7 @@
   const ufoChargeTime = () => UFO_DIFF[difficulty].chargeTime;
 
   function reset(menu) {
+    clock.reset();
     player.a = -Math.PI / 2; player.dir = 1; player.trail.length = 0;
     debris = []; sparks = []; parts = []; floats = []; ufos = []; shots = [];
     score = 0; combo = 1; elapsed = 0; sparkCount = 0; nearCount = 0;
@@ -1363,7 +910,7 @@
   // your best score or adds to your all-time buffs.
   const LAST = PLANET_STAGES.length;
   const dev = { on: false, god: false, lvl: false, level: 1 };
-  try { Object.assign(dev, JSON.parse(localStorage.getItem('orbit.dev') || '{}')); } catch (e) {}
+  try { Object.assign(dev, JSON.parse(saves.getItem('orbit.dev') || '{}')); } catch (e) {}
   dev.level = Math.max(1, Math.min(LAST, Math.round(dev.level) || 1));
   const URL_DEV = ((location.search.match(/[?&]dev=([^&]*)/) || [])[1] || '').toLowerCase().split(/,|%2c/);
   if (URL_DEV.includes('boss')) Object.assign(dev, { on: true, lvl: true, level: LAST });
@@ -1376,7 +923,7 @@
   ['devToggle', 'devTools', 'devGod', 'devLvl', 'lvlPick', 'lvlDown', 'lvlUp', 'lvlNum', 'lvlName', 'lvlSwatch', 'devTag', 'devBox']
     .forEach((id) => { devEl[id] = document.getElementById(id); });
   function renderDev() {
-    try { localStorage.setItem('orbit.dev', JSON.stringify(dev)); } catch (e) {}
+    try { saves.setItem('orbit.dev', JSON.stringify(dev)); } catch (e) {}
     const onOff = (b, label, on) => { b.textContent = label + ': ' + (on ? 'ON' : 'OFF'); b.setAttribute('aria-pressed', String(on)); };
     onOff(devEl.devToggle, 'DEV MODE', dev.on);
     onOff(devEl.devGod, 'GOD MODE', dev.god);
@@ -1451,6 +998,8 @@
     const tok = ++resumeTok;
     const go = () => {
       if (tok !== resumeTok || !paused || state !== 'play') return;
+      clock.reset();
+      last = performance.now();
       paused = false;
       el.pausePanel.classList.add('hidden');
       if (document.activeElement) document.activeElement.blur();
@@ -1468,6 +1017,8 @@
     resumeTok++;
     state = 'menu';
     if (paused) {
+      clock.reset();
+      last = performance.now();
       paused = false;
       el.pausePanel.classList.add('hidden');
       // the audio clock has to run again for the songs to fade
@@ -1514,13 +1065,13 @@
     { id: 'winx',    icon: '\u2739', name: 'EXTREME VICTOR',   desc: 'Beat the Mothership on EXTREME' },
   ];
   let achGot = {};
-  try { achGot = JSON.parse(localStorage.getItem('orbit.ach') || '{}') || {}; } catch (e) { achGot = {}; }
+  try { achGot = JSON.parse(saves.getItem('orbit.ach') || '{}') || {}; } catch (e) { achGot = {}; }
   const achToastQ = [];
   let achToastBusy = false;
   function unlock(id) {
     if (devRun || achGot[id]) return;
     achGot[id] = Date.now();
-    try { localStorage.setItem('orbit.ach', JSON.stringify(achGot)); } catch (e) {}
+    try { saves.setItem('orbit.ach', JSON.stringify(achGot)); } catch (e) {}
     const a = ACHIEVEMENTS.find((x) => x.id === id);
     achToastQ.push(a.icon + '  ' + a.name);
     // wait a tick so achievements earned by the same event share one banner
@@ -1598,7 +1149,7 @@
   }
   function showResults() {
     const s = Math.floor(score);
-    if (s > best && !devRun) { best = s; try { localStorage.setItem('orbit.best', String(best)); } catch (e) {} }
+    if (s > best && !devRun) { best = s; try { saves.setItem('orbit.best', String(best)); } catch (e) {} }
     el.finalScore.textContent = s.toLocaleString();
     el.stTime.textContent = elapsed.toFixed(1) + 's';
     el.stSparks.textContent = sparkCount;
@@ -1695,19 +1246,20 @@
   }
   window.addEventListener('pointerdown', press);
   window.addEventListener('keydown', (e) => {
+    if (e.defaultPrevented) return;
     if (e.code === 'Space' || e.code === 'ArrowLeft' || e.code === 'ArrowRight' || e.code === 'Enter') {
       // a focused button owns the key; don't steal it to flip the ship --
       // except the play button itself, which Space/Enter should activate
       const focused = document.activeElement;
       if (focused && focused.closest && focused.closest('button') && !focused.classList.contains('playBtn')) return;
-      e.preventDefault(); press(null);
+      e.preventDefault(); if (!e.repeat) press(null);
     }
-    if (e.code === 'KeyM') el.mute.click();
+    if (!e.repeat && e.code === 'KeyM') el.mute.click();
   });
   window.addEventListener('keydown', (e) => {
     if (state !== 'play') return;
-    if (e.code === 'Escape' || e.code === 'KeyP') { e.preventDefault(); setPaused(!paused); }
-    else if (paused && (e.code === 'Space' || e.code === 'Enter')) {
+    if (e.code === 'Escape' || e.code === 'KeyP') { e.preventDefault(); if (!e.repeat) setPaused(!paused); }
+    else if (paused && !e.repeat && (e.code === 'Space' || e.code === 'Enter')) {
       // a focused pause-screen button (RESUME or BACK TO MAIN MENU) handles its own key
       if (document.activeElement && document.activeElement.closest && document.activeElement.closest('#pausePanel button')) return;
       e.preventDefault(); setPaused(false);
@@ -1715,33 +1267,6 @@
   }, true);
 
   /* ---------- spawning ---------- */
-  /* ---------- snagged rocks ---------- */
-  // Every few seconds, the next regular piece to reach the orbit gets
-  // caught on it: it glows red there for a while, then cracks apart. Never
-  // aimed and never extra -- it's an ordinary piece that lingers. It stays
-  // longer than one lap of the ship (~2.9s), so a ship coasting in one
-  // direction runs into it; an active player flips away, and with two up
-  // bounces between them.
-  // Per difficulty, one consistent set of knobs:
-  //   every -- seconds between snags
-  //   life  -- how long a caught rock stays. Always > one ship lap (~2.9s),
-  //            so coasting still runs into it
-  //   calm  -- only snag when no more than this many rocks are inbound, so
-  //            heavy waves stay pure dodging (0 = no limit). Set to the
-  //            quieter side of each tier's measured traffic (HARD: median
-  //            ~24 inbound, EXTREME: ~38), so snags turn up in the lulls
-  //   creep -- rad/s the caught rock slides along the orbit (0 = stays put),
-  //            so the safe space keeps shifting
-  // EASY/NORMAL lean on snags (their sparse debris is what let a ship
-  // coast); HARD/EXTREME are dense already, so theirs are lighter -- and
-  // EXTREME's creep instead of sitting still.
-  const SNAG = {
-    easy:    { every: 3.0, life: 4.5, calm: 0,  creep: 0 },
-    normal:  { every: 3.0, life: 4.5, calm: 0,  creep: 0 },
-    hard:    { every: 3.6, life: 3.0, calm: 20, creep: 0 },
-    extreme: { every: 4.2, life: 3.0, calm: 34, creep: 0.32 },
-  };
-  const SNAG_SPACING = 1.2;   // radians: never snag this close to another, so you can't be boxed in
   let snagT = 0;
   const angGap = (a, b) => Math.abs(((a - b) % 6.2832 + 9.4248) % 6.2832 - 3.1416);
   function trySnag(d) {
@@ -2480,7 +2005,8 @@
     el.shieldBadge.classList.toggle('on', state === 'play' || state === 'finale');
     el.shieldBadge.classList.toggle('empty', shields === 0 && shieldHitT <= 0);
     el.shieldBadge.classList.toggle('hit', shieldHitT > 0);
-    el.shieldV.textContent = '\u25CF'.repeat(shields) + '\u25CB'.repeat(Math.max(0, shieldMax() - shields));
+    const dots = '\u25CF'.repeat(shields) + '\u25CB'.repeat(Math.max(0, shieldMax() - shields));
+    if (el.shieldV.textContent !== dots) el.shieldV.textContent = dots;
   }
 
   /* ---------- draw ---------- */
@@ -3243,9 +2769,9 @@
   for (const ev of ['pointerup', 'touchend', 'click']) window.addEventListener(ev, unlockAudio, { capture: true, passive: true });
 
   function frame(now) {
-    const dt = Math.min(0.033, (now - last) / 1000);
+    const dt = (now - last) / 1000;
     last = now;
-    if (!paused) update(dt);
+    if (!paused) clock.advance(dt);
     draw(now);
     el.stage.classList.toggle('playing', state === 'play' || state === 'finale');
     el.pause.classList.toggle('hidden', state !== 'play');
@@ -3302,9 +2828,13 @@
   // Only when the page is opened with ?test (tests/regression.html does
   // this). Gives the test page a window into the game's internals; normal
   // players never get it.
-  if (/[?&]test\b/.test(location.search)) {
+  if (testing) {
     window.__orbit = {
+      advance: clock.advance,
+      resize,
+      rockPosition: () => [(debris[0].x - cx) / u, (debris[0].y - cy) / u, debris[0].r / u, debris[0].vx / u],
       snap: () => ({
+        direction: player.dir, paused,
         state, difficulty, shields, shieldMax: shieldMax(), planetStage, elapsed, score: Math.floor(score), best,
         devRun, boss: boss ? boss.phase : null, land: !!land, won, shipRad, timeScale, slowT, graceT, hitStopT,
         debris: debris.length, ufos: ufos.length, shots: shots.length, ach: Object.keys(achGot).length,

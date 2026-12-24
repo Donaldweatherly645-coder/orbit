@@ -79,6 +79,7 @@ async function freshInstall() {
   stores.clear(); online = true; server.clear();
   serve('./', '<game v1>'); serve('index.html', '<game v1>'); serve('manifest.webmanifest', '{}');
   for (const i of ['icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png']) serve(i, 'png');
+  for (const file of ['styles.css', 'balance.js', 'runtime.js']) serve(file, file);
   await lifecycle('install'); await lifecycle('activate');
 }
 
@@ -86,6 +87,10 @@ async function freshInstall() {
   // 1. offline startup from the GitHub Pages subpath
   await freshInstall();
   online = false;
+  for (const file of ['styles.css', 'balance.js', 'runtime.js']) {
+    const asset = await get(file);
+    check('offline: ' + file, asset.body === file);
+  }
   let r = await get('./', 'navigate');
   check('offline: opening /orbit/ starts the game', r && r.body === '<game v1>', r && r.body);
   r = await get('index.html?test', 'navigate');
@@ -105,6 +110,11 @@ async function freshInstall() {
   // 3. a bad navigation must not replace the offline copy
   await freshInstall();
   await get('./', 'navigate');
+  serve('tests/regression.html', '<test suite>');
+  await get('tests/regression.html', 'navigate');
+  online = false;
+  check('tests cannot replace the offline game', (await get('./', 'navigate')).body === '<game v1>');
+  online = true;
   await get('does-not-exist', 'navigate');           // e.g. a mistyped or stale link -> 404
   online = false; r = await get('./', 'navigate');
   check('a 404 page never replaces the offline copy of the game', r && r.body === '<game v1>', r && r.body);

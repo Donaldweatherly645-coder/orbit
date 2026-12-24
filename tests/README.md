@@ -1,6 +1,8 @@
 # Orbit release checks
 
-Two parts, no installs, no build step.
+Two parts, no installs, no build step. The ?test game uses temporary in-memory saves so the suite cannot change a player's personal best, achievements or preferences.
+
+Section 4c exercises keyboard auto-repeat, frame rates from 20 to 144 Hz, long stalls and a mid-flight resize. For a physical phone check, rotate while a rock is inbound and again while paused. Confirm the ship and hazards stay aligned with the planet after resuming.
 
 ## 1. `python3 tests/check.py` (from the repo root)
 

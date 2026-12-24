@@ -45,7 +45,7 @@ Pick a difficulty from the title screen before launching. Every tier has its own
 - **EASY** — debris starts slower and arrives less often; UFOs are rare and telegraph their shots generously. The backdrop is calm and muted -- present, but never distracting.
 - **NORMAL** — the original tuning, with a moderately colorful backdrop.
 - **HARD** — debris shows up sooner, ramps up faster, and starts arriving in clusters early into the run. UFOs appear more often and fire with less warning. The backdrop turns noticeably more vivid too. It's meant to feel like an overwhelming swarm while staying readable — the fix is anticipation and positioning, not just reflexes.
-- **EXTREME** — the fastest, densest tier, paired with the most vivid, fastest-shifting version of that same backdrop -- full psychedelic. Up to three UFOs can be hovering at once, firing fast. A dark vignette keeps the ship and orbit legible at every tier, even as the edges of the screen go wild here.
+- **EXTREME** — the fastest, densest tier, paired with the most vivid, fastest-shifting version of that same backdrop -- full psychedelic. Up to six UFOs can be hovering at once late in the run, firing fast. A dark vignette keeps the ship and orbit legible at every tier, even as the edges of the screen go wild here.
 
 Your best score is saved locally in your browser and shown on the title screen.
 
@@ -81,7 +81,12 @@ Orbit works as a Home Screen app: it gets its own icon, opens full screen with n
 
 ## Running it locally
 
-It's a single self-contained HTML file — no build step, no dependencies.
+Keep the project folder together. Open index.html directly or use a local server for offline and audio testing. No build step or packages are required.
+
+- `balance.js` holds difficulty, planet progression, hazard and boss settings.
+- `runtime.js` handles the 60 Hz simulation clock, resizing and save isolation. Catch-up is capped at 100 ms per frame.
+- `styles.css` controls the interface. Game logic and drawing remain in `index.html`.
+- `sw.js` caches the game and its supporting files for offline play.
 
 ```bash
 open index.html

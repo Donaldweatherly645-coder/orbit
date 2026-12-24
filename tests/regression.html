@@ -203,6 +203,56 @@
       G().dev({ on: false, god: false, lvl: false, level: 1 });
       return [S().boss === 'fight' && !shownInFight && fired, `phase ${S().boss}, ring shown ${shownInFight}, pulse fired ${fired}`]; });
 
+    section('4c. Controls, frame pacing and resizing');
+    const sendKey = (code, repeat = false) => {
+      const win = frame.contentWindow;
+      win.dispatchEvent(new win.KeyboardEvent('keydown', { code, repeat, cancelable: true }));
+    };
+    await check('holding a flip key reverses once per press', () => {
+      fresh('normal');
+      const before = S().direction;
+      sendKey('Space'); sendKey('Space', true);
+      const once = S().direction === -before;
+      sendKey('Space');
+      return [once && S().direction === before];
+    });
+    await check('holding P keeps the game paused', () => {
+      fresh('normal');
+      sendKey('KeyP'); sendKey('KeyP', true);
+      const held = S().paused;
+      fresh('normal');
+      return [held];
+    });
+    for (const hz of [20, 30, 60, 90, 120, 144]) await check(hz + ' Hz advances one second', () => {
+      fresh('normal');
+      for (let i = 0; i < hz; i++) G().advance(1 / hz);
+      return [Math.abs(S().elapsed - 1) < 1e-8, S().elapsed.toFixed(4)];
+    });
+    await check('a long stall advances at most six ticks', () => {
+      fresh('normal'); G().advance(3);
+      return [Math.abs(S().elapsed - 0.1) < 1e-8];
+    });
+    await check('resize preserves incoming rock geometry and impact time', () => {
+      const original = frame.style.cssText;
+      function impact() {
+        let ticks = 0;
+        while (S().state === 'play' && ticks < 60) { G().step(1); ticks++; }
+        return ticks;
+      }
+      try {
+        fresh('normal'); G().rock(0.5, 1);
+        const expected = impact();
+        fresh('normal'); G().rock(0.5, 1);
+        const before = G().rockPosition();
+        frame.style.cssText = 'width:720px;height:320px;max-width:none';
+        G().resize();
+        const after = G().rockPosition(), actual = impact();
+        return [expected < 60 && actual === expected && before.every((v,i) => Math.abs(v-after[i]) < 1e-7),
+          'impact ticks ' + expected + ' / ' + actual];
+      } finally { frame.style.cssText = original; G().resize(); }
+    });
+
+    fresh('normal');
     section('5. Audio');
     if (S().audio !== 'running') {
       report('audio checks', null, `audio context is "${S().audio}" -- the browser didn't allow sound from this tap. Tap Run again.`);
@@ -353,7 +403,7 @@
         const keys = [];
         for (const n of await fw.caches.keys()) for (const r of await (await fw.caches.open(n)).keys()) keys.push(new URL(r.url).pathname);
         const base = new URL('../', location.href).pathname;
-        const need = ['', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png'].map((p) => base + p);
+        const need = ['', 'index.html', 'styles.css', 'balance.js', 'runtime.js', 'manifest.webmanifest', 'icons/icon-192.png'].map((p) => base + p);
         const missing = need.filter((p) => !keys.includes(p));
         return [!!(reg && reg.active) && !missing.length, `active: ${!!(reg && reg.active)}, scope ${reg && reg.scope}, missing: ${missing.join(' ') || 'none'}`];
       });
