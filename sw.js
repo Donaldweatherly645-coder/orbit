@@ -15,7 +15,7 @@ const CORE = [
   'styles.css?v=5',
   'effects.js?v=4',
   'lighting.js',
-  'balance.js?v=5',
+  'balance.js?v=6',
   'runtime.js',
   'manifest.webmanifest',
   'icons/icon-192.png',
