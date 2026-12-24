@@ -90,7 +90,7 @@
       <h3>Personal bests</h3><div id="records"></div>
       <h3>How to play</h3>
       <p>Tap, click or press Space to reverse. Watch the arcs fill as rocks approach. A dashed sector warns of a beam. Turn back before a trapped rock blocks your path.</p>
-      <p>Each shield absorbs one hit. A dashed violet ring means slow motion is ready. It starts automatically when danger approaches.</p>
+      <p>Each shield absorbs one hit. Grab a violet hourglass to slow hazards immediately. Your ship stays at full speed.</p>
       <p>Sparks gain value on each planet. Each catch adds 10% to the next spark, up to +90%. Miss one and only the bonus resets. Graze a rock safely for 5 points.</p>
       <p>Dodge shots when a saucer lights up. Reach planet 20 and survive until the planet cannon fires.</p>
       <details><summary>Practice</summary>
@@ -964,7 +964,7 @@
   }
   let shake = 0, flash = 0, readyAt = 0, deathAt = -99;
   let shieldPickup = null, shields = 0, graceT = 0, shieldHitT = 0;
-  let slowReady = false, shieldAdvance = 0;
+  let shieldAdvance = 0;
   let pickupGap = 0, slowDuration = SLOW_TIME;
   let slowPickup = null, nextSlow = 0, slowT = 0, timeScale = 1, slowVis = 0;
   let shieldsGot = 0, slowsGot = 0;   // pickups grabbed this run, for game over
@@ -1113,7 +1113,7 @@
     moon = null; echoCount = 0; echoBank = 0; novaT = 0; lastStandUsed = false;
     callout = null; calloutQ.length = 0;
     nextSlow = FIRST_SLOW[difficulty];
-    slowReady = false; shieldAdvance = 0; pickupGap = 0; slowDuration = SLOW_TIME;
+    shieldAdvance = 0; pickupGap = 0; slowDuration = SLOW_TIME;
     planetStage = 0;
     boss = null; bossDelay = BOSS_DELAY; land = null; won = false; shipRad = 0;
     shake = 0; flash = 0;
@@ -1290,7 +1290,7 @@
 
   function die(cause) {
     state = 'over';
-    slowReady = false; slowT = 0; hitStopT = 0;
+    slowT = 0; hitStopT = 0;
     deathAt = performance.now();
     readyAt = deathAt + 700;
     shake = REDUCE ? 0 : 26 * u;
@@ -1695,22 +1695,26 @@
     }
     return fallback;
   }
-  function slowNeeded() {
-    if (graceT>0 || hitStopT>0 || novas.length) return false;
-    // A predicted collision, or two rocks converging on the ring. A lone
-    // stationary obstruction would only stay in the way longer if slowed.
-    if (!routeOpen(null,boss?.beam,Infinity,1.15,true)) return true;
-    let inbound=0;
-    for (const d of debris) {
-      if (d.harmless || d.snag) continue;
-      const gap=Math.hypot(d.x-cx,d.y-cy)-R_ORBIT;
-      if (gap>=0 && gap<=1.25*Math.hypot(d.vx,d.vy) && ++inbound===2) return true;
+  function hourglassAngle() {
+    if (graceT>0 || hitStopT>0 || novas.length) return null;
+    // Time the offer, never the effect. Prefer a threatened route or a wave.
+    // On quiet stretches a single incoming rock is enough after a short wait.
+    if (routeOpen(null,boss?.beam,Infinity,1.9,true)) {
+      let inbound=0;
+      for (const d of debris) {
+        if (d.harmless || d.snag) continue;
+        const eta=(Math.hypot(d.x-cx,d.y-cy)-R_ORBIT)/Math.hypot(d.vx,d.vy);
+        if (eta>=0.75 && eta<=2.25) inbound++;
+      }
+      if (inbound < (nextSlow<=-0.9 ? 1 : 2)) return null;
     }
-    return false;
+    for (const t of [0.65,0.48,0.82,0.34]) {
+      if (pickupClear(aheadAt(t)) && routeOpen(null,boss?.beam,Infinity,t)) return aheadAt(t);
+    }
+    return null;
   }
-  function releaseHourglass() {
-    if (!slowReady || slowT>0 || !slowNeeded()) return;
-    slowReady=false;
+  function collectHourglass() {
+    slowsGot++;
     triggerSlow();
     announce(has('chrono') ? 'SLOW-MO + CHRONO' : 'SLOW-MO', 'HAZARDS · ' + slowLen() + 'S', UI.temp, 'slow');
     // Pull the next shield forward, never duplicate it or exceed capacity.
@@ -1997,7 +2001,7 @@
   function fireCannon() {
     state = 'finale';
     boss.phase = 'laser'; boss.t = 0; boss.beam = null;
-    slowReady = false; slowT = 0; graceT = 0;
+    slowT = 0; graceT = 0;
     shots = []; sparks = []; shieldPickup = null; slowPickup = null;
     novas.push({ r: R_PLANET, maxR: spawnR + 60, full: true, color: '#FFD24C' });
     musicStop(false);
@@ -2298,20 +2302,23 @@
       }
     }
 
-    let justArmed=false;
     if (playing) {
       if (slowT <= 0) nextSlow -= rdt;
-      if (nextSlow <= 1e-8 && pickupGap<=0 && !slowPickup && !slowReady && slowT <= 0) {
-        slowPickup = { a: pickupAngle(), life: 8 };
-        nextSlow = pickupInterval(SLOW_DIFF[difficulty]) * (has('chrono') ? 0.7 : 1);
-        pickupGap = 2.5;
+      if (nextSlow <= 1e-8 && pickupGap<=0 && !slowPickup && slowT <= 0) {
+        const a=hourglassAngle();
+        if (a!==null) {
+          slowPickup = { a, life: 8 };
+          // Credit time spent waiting for a useful opening without stacking drops.
+          const interval=pickupInterval(SLOW_DIFF[difficulty]) * (has('chrono') ? 0.7 : 1);
+          nextSlow = Math.max(interval*0.65,interval+nextSlow);
+          pickupGap = 2.5;
+        }
       }
       if (slowPickup) {
         slowPickup.life -= dt;
         const sx = cx + Math.cos(slowPickup.a) * R_ORBIT, sy = cy + Math.sin(slowPickup.a) * R_ORBIT;
         if (Math.hypot(sx - ppx, sy - ppy) < pickR()) {
-          slowReady=true; slowsGot++;
-          justArmed=true;
+          collectHourglass();
           burst(sx, sy, 16, '#B79CFF', 150 * u);
           musicBuff();
           slowPickup = null;
@@ -2436,11 +2443,6 @@
         if (nv.slow && state === 'play') announce('NOVA PULSE', nv.hits ? nv.hits + ' CLEARED' : 'ALL CLEAR', UI.upgrade);
         novas.splice(n, 1);
       }
-    }
-    // Resolve scoring and planet clears first, so the wave cannot waste a charge.
-    if (state==='play' && slowReady) {
-      releaseHourglass();
-      if (justArmed && slowReady) announce('SLOW-MO READY','AUTO ON DANGER',UI.temp,'slow');
     }
     if (reward) { reward.t += rdt; if (reward.t > rewardDuration()) reward = null; }
     if (callout) { callout.t += rdt; if (callout.t > CALLOUT_TIME) callout = null; }
@@ -2965,13 +2967,6 @@
         ctx.setLineDash([]);
       }
       // live buffs, drawn on the ship itself so you never look away:
-      // A banked hourglass becomes a solid countdown on activation.
-      if (slowReady && slowT<=0) {
-        ctx.strokeStyle = '#B79CFF'; ctx.lineWidth = 2*u;
-        ctx.setLineDash([4*u,3*u]);
-        ctx.beginPath(); ctx.arc(0,0,SHIP*1.85,0,2*Math.PI); ctx.stroke();
-        ctx.setLineDash([]);
-      }
       if (slowT > 0) {
         const f = Math.max(0, Math.min(1, slowT / slowDuration));
         ctx.strokeStyle = '#B79CFF'; ctx.lineWidth = 2.4 * u; ctx.lineCap = 'round';
@@ -3443,7 +3438,7 @@
       runAwards: () => earnedRun.map(a => a.name),
       snap: () => ({
         career:career.points, trail:career.trail, careerNote:careerNote(), direction: player.dir, paused, nearCount,
-        angle:player.a, nextShield, nextSlow, slowReady, nextSpark, shieldsGot, slowsGot, slowOut:!!slowPickup, shieldOut:!!shieldPickup, combo,
+        angle:player.a, nextShield, nextSlow, nextSpark, shieldsGot, slowsGot, slowOut:!!slowPickup, shieldOut:!!shieldPickup, combo,
         hint: document.getElementById('lossHint').textContent,
         summary: document.getElementById('overSum').textContent,
         progress: document.getElementById('pauseProgress').textContent,
