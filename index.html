@@ -28,7 +28,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oxanium:wght@300;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="styles.css?v=2">
+<link rel="stylesheet" href="styles.css?v=3">
 </head>
 <body>
 <div id="stage">
@@ -41,7 +41,7 @@
     <div id="world"><span id="worldNumber"></span><strong id="worldName">Dormant</strong></div>
     <div id="track" role="progressbar" aria-label="Progress to next planet" aria-valuemin="0" aria-valuemax="100"><i id="trackFill"></i></div>
     <div class="read" id="shieldBadge"><span class="k">SHIELD</span><span class="v">●</span></div>
-    <div class="read" id="combo" aria-label="Spark multiplier"><span class="k">CHAIN</span><span class="v">x1</span></div>
+    <div class="read" id="combo" aria-label="Spark bonus"><span class="k">CHAIN</span><span class="v">+0%</span></div>
     <div id="ctl">
       <button id="mute" type="button" aria-pressed="false">TAP FOR SOUND</button>
       <button id="pause" type="button" class="hidden" aria-label="Pause">&#10074;&#10074;</button>
@@ -54,7 +54,7 @@
       <p class="eyebrow">One button · 20 worlds</p>
       <h1>ORBIT</h1>
       <p class="bestLine">Personal best <span id="titleBest">0</span></p>
-      <p class="blurb"><b>Tap to reverse.</b> Dodge rocks and UFO fire.<br>Collect sparks to reach the next planet faster.</p>
+      <p class="blurb"><b>Tap to reverse.</b> Dodge rocks and UFO fire.<br>Collect sparks to hit the next score target.</p>
       <p class="diffLabel">Difficulty</p>
       <div class="diffs" role="group" aria-label="Difficulty" data-diffs>
         <button class="diff" type="button" data-diff="easy">EASY</button>
@@ -77,7 +77,7 @@
       <button class="menuBtn soundSwitch" type="button" data-sound>Sound</button>
       <h3>How to play</h3>
       <p>Tap, click or press Space to reverse. A red arc marks an incoming rock. Turn back before a trapped rock blocks your path.</p>
-      <p>Each shield absorbs one hit. Each spark saves one second and builds your multiplier. Missing a spark resets the chain.</p>
+      <p>Each shield absorbs one hit. Sparks gain value on each planet. Each catch adds 10% to the next spark, up to +90%. Miss one and only the bonus resets. Graze a rock safely for 5 points.</p>
       <p>Reach planet 20 and survive until the planet cannon fires.</p>
       <h3>Practice</h3>
       <p>God Mode and starting beyond planet 1 disable records and achievements.</p>
@@ -131,6 +131,14 @@
       <p class="progressNote" id="pauseProgress"></p>
       <button class="prompt" type="button" id="resumeBtn">&#9654; RESUME</button>
       <button class="menuBtn soundSwitch" type="button" data-sound>Sound</button>
+      <p class="diffLabel">Difficulty</p>
+      <div class="diffs" role="group" aria-label="Difficulty" data-diffs>
+        <button class="diff" type="button" data-diff="easy">EASY</button>
+        <button class="diff" type="button" data-diff="normal">NORMAL</button>
+        <button class="diff" type="button" data-diff="hard">HARD</button>
+        <button class="diff" type="button" data-diff="extreme">EXTREME</button>
+      </div>
+      <p class="stepsNote">Switching modes keeps your score. Mode-specific goals require one difficulty throughout.</p>
       <div id="equipment"></div>
       <button class="menuBtn hidden" type="button" id="haptics" aria-pressed="true">HAPTICS ON</button>
       <button class="menuBtn" type="button" id="pauseMenuBtn">BACK TO MAIN MENU</button>
@@ -175,7 +183,7 @@
   </div>
 </div>
 
-<script src="balance.js?v=2"></script>
+<script src="balance.js?v=3"></script>
 <script src="effects.js"></script>
 <script src="lighting.js"></script>
 <script src="runtime.js"></script>
@@ -187,7 +195,7 @@
     SHIELD_CAP, SLOW_DIFF, SLOW_TIME, SLOW_SCALE, SLOW_AFTER_PLANET, PLANET_CLEAR_TIME,
     PLANET_GRACE, BOSS_DIFF, BOSS_DELAY, BOSS_ARRIVE, BEAM_BURN, ENRAGE,
     LASER_CHARGE, LASER_BOOM, LASER_END, LAND_TIME, LAND_HOLD, BOSS_BONUS,
-    SHIELD_BONUS, PLANET_STAGES, SPARK_PROGRESS, STAGE_PACE, STAGE_THRESH, stageFor,
+    SHIELD_BONUS, PLANET_STAGES, sparkValue, STAGE_THRESH, stageFor,
     BG_DIFF, SPEED, SNAG, SNAG_SPACING
   } = OrbitBalance;
   const testing = /[?&]test\b/.test(location.search);
@@ -437,7 +445,7 @@
   // within 0.3 dB of each other, so they share one volume.)
   const songFor = () => (difficulty === 'extreme' ? SONGS.extreme
     : difficulty === 'easy' ? SONGS.main : SONGS.pursuit);
-  // the title / game-over screens get their own song, "Ready for Launch"
+  // The title and victory screens share Ready for Launch.
   const MENU_SONG = { url: 'music/ready-for-launch.mp3?v=b39854c2', loopEnd: 164.5 };
   const MENU_FADE_IN = 1.5, MENU_FADE_OUT = 0.8, HANDOFF_GAP = 0.05;   // seconds
   songFetch(MENU_SONG);   // the title screen is the first thing anyone sees
@@ -468,7 +476,10 @@
     if (!song.decoding) {
       song.decoding = Promise.resolve(song.bytes)
         .then((bytes) => bytes && new Promise((res, rej) => a.decodeAudioData(bytes, res, rej)))
-        .then((buf) => (song.buf = buf || null))
+        .then((buf) => {
+          if (!buf) { song.decoding = null; song.bytes = null; }
+          return (song.buf = buf || null);
+        })
         .catch(() => { song.decoding = null; song.bytes = null; return null; });
     }
     return song.decoding;
@@ -564,11 +575,12 @@
   const menu = { gain: null, src: null, on: false, silentAt: 0, startedAt: 0, run: 0 };
   function menuStart() {
     const a = actx;
-    if (!a || menu.on) return;
+    if (!a || menu.on || performance.now() < menu.retryAt) return;
     menu.on = true;
     const run = ++menu.run;
     songReady(a, MENU_SONG).then((buf) => {
-      if (!buf || !menu.on || menu.run !== run) return;
+      if (!menu.on || menu.run !== run) return;
+      if (!buf) { menu.on = false; menu.retryAt = performance.now() + 3000; return; }
       // wait for any game song to finish fading out first
       const at = Math.max(a.currentTime, music.silentAt + HANDOFF_GAP);
       const g = a.createGain();
@@ -588,7 +600,7 @@
     menu.on = false; menu.run++;   // cancels a song still decoding
     const a = actx, g = menu.gain, src = menu.src;
     menu.gain = null; menu.src = null;
-    if (!a || !g) { menu.silentAt = 0; return; }
+    if (!a || !g) return;
     const t = a.currentTime;
     // not audible yet (still waiting its turn or barely faded in): just cut it
     const fade = t < menu.startedAt + 0.2 ? 0.02 : MENU_FADE_OUT;
@@ -596,7 +608,8 @@
     g.gain.setValueAtTime(g.gain.value, t);
     g.gain.linearRampToValueAtTime(0, t + fade);
     menu.silentAt = t + fade;
-    setTimeout(() => { try { src.stop(); } catch (e) {} g.disconnect(); }, (fade + 0.3) * 1000);
+    src.stop(menu.silentAt);
+    setTimeout(() => g.disconnect(), (fade + 0.3) * 1000);
   }
   // Slow motion, musically: the song winds down to SLOW_RATE speed like a
   // tape slowing to a stop -- gently at first, then sinking -- its pitch
@@ -670,7 +683,8 @@
   // start the song from the top (as soon as it's decoded) and loop it
   function playSong(a, run, song) {
     songReady(a, song).then((buf) => {
-      if (!buf || !music.timer || music.run !== run) return;
+      if (!music.timer || music.run !== run) return;
+      if (!buf) { music.failed = true; return; }
       const src = a.createBufferSource();
       src.buffer = buf; src.loop = true;
       src.loopStart = 0; src.loopEnd = Math.min(song.loopEnd, buf.duration);
@@ -687,21 +701,21 @@
   }
   function musicStart() {
     const a = ac(); if (!a) return;
-    // relaunching from the results screen: the run's song is still playing,
-    // so the new run simply carries on with it -- same track, same place,
-    // even if you picked another difficulty. It changes at the menu.
-    if (music.timer) {
-      if (music.slow) musicSlow(false, true);
+    const song = songFor();
+    if (music.timer && music.song === song && !music.failed) {
+      if (music.slow && !slowT) musicSlow(false, true);
       return;
     }
-    musicStop(RESTART_FADE);
+    music.failed = false;
+    musicStop(paused ? 0 : RESTART_FADE);
     const g = a.createGain();
     g.gain.value = muted ? 0 : MUSIC_VOL;
     g.connect(a.destination);
     music.gain = g; music.bus = makeBus(a, g);
-    music.stage = 0; music.slow = false; music.src = null;
+    music.slow = false; music.src = null;
     music.timer = 1; music.run++;
-    const song = songFor();
+    music.stage = planetStage;
+    if (state === 'play' && slowT > 0) musicSlow(true, true);
     music.song = song; music.shift = song.shift; music.major = !!song.major;
     playSong(a, music.run, song);
   }
@@ -716,11 +730,11 @@
     g.gain.cancelScheduledValues(t);
     g.gain.setValueAtTime(g.gain.value, t);
     g.gain.linearRampToValueAtTime(0, t + fade);
-    music.silentAt = t + fade;
+    music.silentAt = Math.max(music.silentAt, t + fade);
+    if (src) src.stop(t + fade);
     setTimeout(() => {
       g.disconnect();
       try { bus.bend.stop(); } catch (e) {}
-      try { if (src) src.stop(); } catch (e) {}
     }, 2000);
   }
   // Silence everything while the app is in the background.
@@ -794,6 +808,20 @@
   } catch (e) {}
 
   const diffButtons = document.querySelectorAll('[data-diff]');
+  function applyMode() {
+    if (activeMode === difficulty) return;
+    // Keep cannon charge proportional. Existing shots finish their original arcs.
+    if (boss) boss.timer *= BOSS_DIFF[difficulty].time / BOSS_DIFF[activeMode].time;
+    nextShield *= SHIELD_DIFF[difficulty] / SHIELD_DIFF[activeMode];
+    nextUFO *= UFO_DIFF[difficulty].spawnEvery[0] / UFO_DIFF[activeMode].spawnEvery[0];
+    nextSlow *= SLOW_DIFF[difficulty] / SLOW_DIFF[activeMode];
+    activeMode = difficulty;
+    mixed = true;
+    shields = Math.min(shields, shieldMax());
+    syncHud();
+    syncWorld();
+    musicStart();
+  }
   function setDifficulty(id) {
     if (!DIFF[id]) return;
     difficulty = id;
@@ -802,13 +830,16 @@
       const on = b.dataset.diff === id;
       b.setAttribute('aria-pressed', String(on));
     });
-    songFetch(songFor());   // start downloading this difficulty's song now
+    songFetch(songFor());
+    if (state === 'play' && !paused) applyMode();
+    if (state === 'over' && music.timer) musicStart();
   }
   diffButtons.forEach((b) => b.addEventListener('click', () => setDifficulty(b.dataset.diff)));
-  setDifficulty(difficulty);
 
   /* ---------- state ---------- */
+  let mixed = false, activeMode = difficulty;
   let state = 'menu';        // menu | play | finale | over
+  setDifficulty(difficulty);
   let best = 0;
   try { best = parseInt(saves.getItem('orbit.best') || '0', 10) || 0; } catch (e) {}
   // buffs (planet upgrades) collected this run, and across every run
@@ -817,7 +848,7 @@
 
   const player = { a: -Math.PI / 2, dir: 1, trail: [] };
   let debris = [], sparks = [], parts = [], floats = [], ufos = [], shots = [];
-  let score = 0, combo = 1, elapsed = 0, nextDebris = 0, nextSpark = 0, nextUFO = 0, nextShield = 0;
+  let score = 0, combo = 0, elapsed = 0, nextDebris = 0, nextSpark = 0, nextUFO = 0, nextShield = 0;
   let sparkCount = 0, nearCount = 0;
   let pendingClear = false;
   const lossHints = {
@@ -831,8 +862,8 @@
   function progressNote() {
     if (boss?.phase === 'fight') return 'Planet cannon ready in ' + Math.ceil(boss.timer) + 's';
     if (planetStage === LAST - 1) return 'Final planet · Survive until the cannon fires';
-    const left = STAGE_THRESH[difficulty][planetStage+1] - elapsed - sparkCount * SPARK_PROGRESS;
-    return 'Planet ' + (planetStage+1) + ' / ' + LAST + ' · Next in ' + Math.max(1, Math.ceil(left)) + 's';
+    const left = STAGE_THRESH[planetStage+1] - score;
+    return 'Planet ' + (planetStage+1) + ' / ' + LAST + ' · ' + Math.max(0, left).toLocaleString() + ' pts to go';
   }
   let shake = 0, flash = 0, readyAt = 0, deathAt = -99;
   let shieldPickup = null, shields = 0, graceT = 0, shieldHitT = 0;
@@ -961,12 +992,12 @@
     clock.reset();
     player.a = -Math.PI / 2; player.dir = 1; player.trail.length = 0;
     debris = []; sparks = []; parts = []; floats = []; ufos = []; shots = [];
-    score = 0; combo = 1; elapsed = 0; sparkCount = 0; nearCount = 0;
+    score = 0; combo = 0; elapsed = 0; sparkCount = 0; nearCount = 0;
     nextDebris = menu ? 1.2 : DIFF[difficulty].initialDelay; nextSpark = 2.2;
     nextUFO = UFO_DIFF[difficulty].spawnEvery[0] * 0.6; ufoGapT = 0;
-    nextShield = 5 + Math.random() * 5;
+    nextShield = difficulty === 'easy' ? 3.5 : difficulty === 'normal' ? 5 : 5 + Math.random() * 5;
     shieldPickup = null; shields = 0; graceT = 0; shieldHitT = 0;
-    snagT = SNAG[difficulty].every * 0.6;   // first snag a few seconds in
+    snagT = difficulty === 'easy' ? 10 : SNAG[difficulty].every * 0.6;   // first snag a few seconds in
     slowPickup = null; slowT = 0; timeScale = 1; slowVis = 0;
     shieldsGot = 0; slowsGot = 0;
     owned = {}; novas = []; reward = null; hitStopT = 0;
@@ -1035,12 +1066,13 @@
     last = performance.now();
     const lv = devLevel();
     levelJump = lv > 1;
+    activeMode = difficulty; mixed = false;
     devRun = devGod() || levelJump;
     if (lv > 1) {
-      // jump the clock to that planet's threshold and hand over the upgrades
+      // jump the score to that planet's threshold and hand over the upgrades
       // the skipped planets would have paid out; the next frame does the
       // usual planet-up (banner, one more upgrade, fanfare) for this one
-      elapsed = STAGE_THRESH[difficulty][lv - 1];
+      score = STAGE_THRESH[lv - 1];
       for (let i = 1; i < lv - 1; i++) { const it = rollItem(); if (it) grantItem(it); }
       planetStage = lv - 2;
       if (lv === LAST) bossDelay = 3;
@@ -1095,6 +1127,7 @@
     const tok = ++resumeTok;
     const go = () => {
       if (tok !== resumeTok || !paused || state !== 'play') return;
+      applyMode();
       clock.reset();
       last = performance.now();
       paused = false;
@@ -1140,8 +1173,7 @@
     readyAt = deathAt + 700;
     shake = REDUCE ? 0 : 26 * u;
     flash = 1;
-    // the run's song plays on under the results; it only gives way when you
-    // relaunch or go back to the menu. A slowed song snaps back, quietly.
+    // Keep the run track under results until the selection or screen changes.
     if (music.slow) musicSlow(false, true);
     if (boss) { boss.beam = null; boss.turrets.forEach((tu) => { tu.charging = false; }); }
     burst(px(), py(), REDUCE ? 16 : 46, '#FF9A3C', 320 * u);
@@ -1172,7 +1204,7 @@
     ['Mastery', [
       ['close','Close Call','Graze 10 rocks without touching them.',10],
       ['collector','Spark Collector','Collect 25 sparks.',25],
-      ['chain','Chain Reaction','Reach ×9 without letting a spark expire.',9],
+      ['chain','Chain Reaction','Collect 9 sparks in a row without letting one expire.',9],
       ['clean','Untouchable','Reach planet 3 without taking a hit, even with shields.',3],
       ['full','Fully Protected','Fill every shield slot at once on any difficulty.',100,'%']
     ]],
@@ -1246,7 +1278,7 @@
     }
     const planet = planetStage + 1;
     trackGoal('start', planet);
-    trackGoal(PLANET5[difficulty], planet);
+    if (!mixed) trackGoal(PLANET5[difficulty], planet);
     trackGoal('half', planet);
     trackGoal('ascend', planet);
     if (!tookHit) trackGoal('clean', planet);
@@ -1304,7 +1336,7 @@
     state = 'over';
     won = true;
     unlock('win');
-    if (difficulty === 'extreme') unlock('winx');
+    if (!mixed && difficulty === 'extreme') unlock('winx');
     readyAt = performance.now() + 900;
     showResults();
   }
@@ -1324,12 +1356,12 @@
     el.stSparks.textContent = sparkCount;
     el.stNear.textContent = nearCount;
     el.stBest.textContent = best.toLocaleString();
-    el.stMode.textContent = DIFF[difficulty].label;
+    el.stMode.textContent = mixed ? 'MIXED' : DIFF[difficulty].label;
     el.stPlanet.textContent = PLANET_STAGES[planetStage].label;
     el.stBuffs.textContent = buffCount;
     el.stBuffsAll.textContent = buffsAllTime.toLocaleString();
     document.getElementById('overSum').textContent =
-      DIFF[difficulty].label + ' · ' + (planetStage + 1) + '/' + LAST + ' ' +
+      el.stMode.textContent + ' · ' + (planetStage + 1) + '/' + LAST + ' ' +
       PLANET_STAGES[planetStage].label + ' · ' + elapsed.toFixed(1) + 's' + (record ? ' · NEW BEST' : '');
     el.over.classList.toggle('win', won);
     el.overEyebrow.textContent = (won ? 'MISSION COMPLETE' : 'ORBIT LOST') + (devRun ? ' \u00b7 DEV RUN' : '');
@@ -1453,10 +1485,19 @@
     return true;
   }
 
+  // Cap the initial rush by planet so missing sparks never forces a beginner
+  // to face endgame traffic. Smooth the ramp within each planet.
+  function pressureTime() {
+    const d = DIFF[difficulty];
+    const from = STAGE_THRESH[planetStage], to = STAGE_THRESH[planetStage + 1];
+    const progress = planetStage + (to ? Math.min(1, (score - from) / (to - from)) : 0);
+    const cap = (0.22 + 0.78 * Math.min(1, progress / 16)) * (d.speedCap - d.speedBase) / d.speedRamp;
+    return devRun && devLevel() > 1 ? cap : Math.min(elapsed, cap);
+  }
   function spawnDebris(harmless) {
     const a = Math.random() * Math.PI * 2;
     const d0 = DIFF[difficulty];
-    const speed = (harmless ? 70 : Math.min(d0.speedCap, d0.speedBase + elapsed * d0.speedRamp)) * u;
+    const speed = (harmless ? 70 : Math.min(d0.speedCap, d0.speedBase + pressureTime() * d0.speedRamp)) * u;
     const r = (8 + Math.random() * 7) * u;
     const verts = [];
     const n = 6 + Math.floor(Math.random() * 3);
@@ -1749,8 +1790,8 @@
   }
 
   // rdt is real time. Everything in the world (hazards, pickups, spawn
-  // timers, particles) runs on dt, which slow motion scales down; the ship,
-  // the score and survival time always run in real time.
+  // timers, particles) runs on dt, which slow motion scales down; the ship
+  // and survival time always run in real time.
   function update(rdt) {
     fx.advance(rdt);
     recentre(rdt);
@@ -1773,7 +1814,7 @@
     slowVis += ((slowT > 0 ? 1 : 0) - slowVis) * Math.min(1, rdt * (slowT > 0 ? 3 : 8));
     graceT = Math.max(0, graceT - rdt);
     shieldHitT = Math.max(0, shieldHitT - rdt);
-    if (playing) { elapsed += rdt; score += rdt * 8; }
+    if (playing) { elapsed += rdt; }
     if (playing) { musicTick(); if (!devRun && Math.floor(elapsed + 1e-8) !== lastSecond) checkAch(); }
 
     const spx = px(), spy = py(), sa0 = player.a;
@@ -1819,11 +1860,11 @@
         // occasionally produces a real swarm rather than ever just one extra;
         // capped so it stays a burst, not an unplayable, unbounded pile-up
         let extra = 0;
-        while (elapsed > d0.dualAt && extra < 3 && debris.length < 40 && Math.random() < d0.dualChance) {
+        while (pressureTime() > d0.dualAt && extra < 3 && debris.length < 40 && Math.random() < d0.dualChance) {
           spawnDebris(false);
           extra++;
         }
-        nextDebris = Math.max(d0.cadenceFloor, d0.cadenceBase - elapsed * d0.cadenceRamp) *
+        nextDebris = Math.max(d0.cadenceFloor, d0.cadenceBase - pressureTime() * d0.cadenceRamp) *
           (boss ? BOSS_DIFF[difficulty].cadence : 1);
       } else if (state !== 'finale') {
         spawnDebris(true);
@@ -2033,7 +2074,7 @@
       s.t += dt; s.life -= dt;
       const sx = cx + Math.cos(s.a) * R_ORBIT, sy = cy + Math.sin(s.a) * R_ORBIT;
       if (playing && Math.hypot(sx - ppx, sy - ppy) < pickR()) {
-        const gain = 10 * combo;
+        const gain = sparkValue(planetStage, combo);
         score += gain; sparkCount++;
         combo = Math.min(9, combo + 1);
         trackGoal('collector', sparkCount);
@@ -2045,7 +2086,7 @@
         continue;
       }
       if (s.life <= 0) {
-        if (combo > 1) { combo = 1; }
+        if (combo > 0) { combo = 0; }
         sparks.splice(i, 1);
       }
     }
@@ -2068,7 +2109,7 @@
     // planet progression: check for a stage-up on every frame score can
     // change, so it can never trigger more than one stage late
     if (playing) {
-      const newStage = stageFor(difficulty, elapsed + sparkCount * SPARK_PROGRESS);
+      const newStage = stageFor(score);
       if (newStage > planetStage) {
         if (!levelJump) {
           fx.transform(planetStage);
@@ -2086,7 +2127,7 @@
         // -- and leaves distant hazards in play, so a new planet is a breather,
         // not a full reset. (Nova Pulse is a separate, smaller wave; see below.)
         const d0 = DIFF[difficulty];
-        const reach = Math.max(Math.min(d0.speedCap, d0.speedBase + elapsed * d0.speedRamp), UFO_DIFF[difficulty].shotSpeed) * u;
+        const reach = Math.max(Math.min(d0.speedCap, d0.speedBase + pressureTime() * d0.speedRamp), UFO_DIFF[difficulty].shotSpeed) * u;
         novas.push({ r: R_PLANET, maxR: R_ORBIT + reach * PLANET_CLEAR_TIME + 14 * u, full: true, color: ps.core });
         hitStopT = 0.5;
         graceT = Math.max(graceT, PLANET_GRACE);
@@ -2200,24 +2241,24 @@
       el.score.textContent = points.toLocaleString();
     }
     if (state === 'play' || state === 'finale') syncWorld();
-    if (el.comboV.textContent !== '×' + combo) el.comboV.textContent = '×' + combo;
-    el.combo.classList.toggle('on', playing && combo > 1);
+    if (el.comboV.textContent !== '+' + combo * 10 + '%') el.comboV.textContent = '+' + combo * 10 + '%';
+    el.combo.classList.toggle('on', playing && combo > 0);
     // always shown in play, so you can see how many you hold against the cap
     syncHud();
   }
   function syncWorld() {
     const final = planetStage === LAST - 1;
-    const thresholds = STAGE_THRESH[difficulty];
-    const travel = elapsed + sparkCount * SPARK_PROGRESS - thresholds[planetStage];
+    const thresholds = STAGE_THRESH;
+    const travel = score - thresholds[planetStage];
     const fraction = final ? (boss ? 1 - boss.timer / BOSS_DIFF[difficulty].time : (land ? 1 : 0))
       : travel / (thresholds[planetStage + 1] - thresholds[planetStage]);
     const pct = Math.max(0, Math.min(100, Math.floor(100 * fraction)));
-    const number = 'Planet ' + (planetStage + 1) + ' / ' + LAST;
+    const number = final ? 'Planet ' + LAST : 'P' + (planetStage + 1) + ' · Next ' + thresholds[planetStage + 1].toLocaleString();
     const name = final && boss ? 'CANNON' : PLANET_STAGES[planetStage].label;
     if (el.world.textContent !== number || el.worldName.textContent !== name) {
       el.world.textContent = number;
       el.worldName.textContent = name;
-      el.track.setAttribute('aria-label', final ? 'Planet cannon charge' : 'Progress to next planet');
+      el.track.setAttribute('aria-label', final ? 'Planet cannon charge' : 'Next planet at ' + thresholds[planetStage+1] + ' points');
       el.track.classList.toggle('cannon', final);
     }
     if (el.fill.value !== pct) {
@@ -2998,6 +3039,7 @@
       } catch (e) {}
     }
     if (menuSongWanted()) menuStart();
+    else if (music.timer && music.failed && !paused) musicStart();
     if (a.state === 'running' && !audioReady) { audioReady = true; syncSound(); }
   }
   for (const ev of ['pointerup', 'touchend', 'click']) window.addEventListener(ev, unlockAudio, { capture: true, passive: true });
@@ -3086,7 +3128,7 @@
         buffsAllTime, overShown: !el.over.classList.contains('hidden'),
         audio: actx ? actx.state : 'none', muted,
         menuOn: menu.on, menuPlaying: !!menu.src, menuSilentAt: menu.silentAt, menuStartedAt: menu.startedAt,
-        musicOn: !!music.timer, musicPlaying: !!music.src, musicSilentAt: music.silentAt, musicStartAt: music.startAt || 0,
+        song: music.timer ? music.song.url : null, mixed, musicOn: !!music.timer, musicPlaying: !!music.src, musicSilentAt: music.silentAt, musicStartAt: music.startAt || 0,
         musicSlow: music.slow, now: actx ? actx.currentTime : 0,
         musicVol: music.gain ? music.gain.gain.value : null, menuVol: menu.gain ? menu.gain.gain.value : null,
       }),
@@ -3098,13 +3140,14 @@
         shieldPickup = null; slowPickup = null; graceT = 0;
       },
       set: (o) => { if ('shields' in o) shields = o.shields; if ('graceT' in o) graceT = o.graceT;
+        if ('score' in o) score = o.score;
         if ('elapsed' in o) elapsed = o.elapsed; if ('bossTimer' in o && boss) boss.timer = o.bossTimer;
         if ('bossDelay' in o) bossDelay = o.bossDelay; if ('slowT' in o) slowT = o.slowT;
         if ('novaT' in o) novaT = o.novaT; if ('best' in o) best = o.best; if (o.clearAch) { for (const k in achGot) delete achGot[k]; } },
       grant: (id) => grantItem(ITEMS.find((x) => x.id === id)),
       shieldPickupOnShip: () => { shieldPickup = { a: player.a, life: 8 }; },
       slowPickupOnShip: () => { slowPickup = { a: player.a, life: 8 }; },
-      stageAt: (k) => STAGE_THRESH[difficulty][k],
+      stageAt: (k) => STAGE_THRESH[k],
       dev: (o) => { Object.assign(dev, o); renderDev(); },
       // hazards placed relative to the ship
       rock(ahead, speedMul) {   // a rock falling onto the orbit, timed to arrive where the ship will be
@@ -3122,7 +3165,7 @@
         const sx = tx + Math.cos(a) * fromDist * u, sy = ty + Math.sin(a) * fromDist * u;
         shots.push({ x: sx, y: sy, vx: -Math.cos(a) * v, vy: -Math.sin(a) * v }); },
       // balance measurements
-      geo: () => ({ R_ORBIT, R_PLANET, spawnR, speed: Math.min(DIFF[difficulty].speedCap, DIFF[difficulty].speedBase + elapsed * DIFF[difficulty].speedRamp) * u, u }),
+      geo: () => ({ R_ORBIT, R_PLANET, spawnR, speed: Math.min(DIFF[difficulty].speedCap, DIFF[difficulty].speedBase + pressureTime() * DIFF[difficulty].speedRamp) * u, u }),
       // inbound rocks spread round the ring at a given distance from the planet (in orbit radii)
       ring(n, at) { const sp = this.geo().speed;
         for (let k = 0; k < n; k++) { const a = (k / n) * 6.2832 + 0.3, d = R_ORBIT * at;
@@ -3164,6 +3207,7 @@
       // audio
       menuStart, menuStop, musicStart, musicStop, musicSlow, mute: () => { soundAtPress = null; el.mute.click(); },
       pause: (on) => setPaused(on), paused: () => paused, musicRun: () => music.run, audioStats: () => Object.assign({}, audioStats, { ctx: actx ? actx.state : 'none' }),
+      expireSpark: () => { sparks.push({ a: player.a + Math.PI, life: 0, t: 0 }); },
       sparkOnShip: () => { sparks.push({ a: player.a, life: 7, t: 0 }); },
       calloutText: () => (callout ? callout.name : null), calloutQueue: () => calloutQ.map((q) => q.name),
       hudShields: () => el.shieldV.textContent, shieldPickupOut: () => !!shieldPickup, shieldsGot: () => shieldsGot,

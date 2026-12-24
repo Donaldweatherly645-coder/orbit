@@ -1,12 +1,11 @@
 const OrbitBalance = (() => {
   'use strict';
   /* ---------- difficulty ---------- */
-  // "normal" matches the game's original, un-tuned numbers exactly.
   const DIFF = {
     easy:   { label: 'EASY',   speedBase: 92,  speedRamp: 1.6, speedCap: 240, cadenceBase: 1.45, cadenceFloor: 0.42, cadenceRamp: 0.008, dualAt: 65, dualChance: 0.18, initialDelay: 1.8 },
     normal: { label: 'NORMAL', speedBase: 108, speedRamp: 2.3, speedCap: 300, cadenceBase: 1.25, cadenceFloor: 0.34, cadenceRamp: 0.011, dualAt: 48, dualChance: 0.28, initialDelay: 1.5 },
-    hard:   { label: 'HARD',   speedBase: 122, speedRamp: 2.7, speedCap: 330, cadenceBase: 0.82, cadenceFloor: 0.15, cadenceRamp: 0.018, dualAt: 14, dualChance: 0.5, initialDelay: 0.9 },
-    extreme:{ label: 'EXTREME',speedBase: 138, speedRamp: 3.2, speedCap: 380, cadenceBase: 0.55, cadenceFloor: 0.09, cadenceRamp: 0.024, dualAt: 5,  dualChance: 0.62, initialDelay: 0.6 },
+    hard:   { label: 'HARD',   speedBase: 122, speedRamp: 2.7, speedCap: 330, cadenceBase: 0.82, cadenceFloor: 0.26, cadenceRamp: 0.018, dualAt: 14, dualChance: 0.5, initialDelay: 0.9 },
+    extreme:{ label: 'EXTREME',speedBase: 138, speedRamp: 3.2, speedCap: 380, cadenceBase: 0.55, cadenceFloor: 0.19, cadenceRamp: 0.024, dualAt: 5,  dualChance: 0.62, initialDelay: 0.6 },
   };
   // UFOs: a turret-style hazard that hovers, charges up, then fires a
   // straight shot at wherever the ship was the instant it finished
@@ -70,12 +69,6 @@ const OrbitBalance = (() => {
   const LASER_CHARGE = 0.9, LASER_BOOM = 2.0, LASER_END = 3.8, LAND_TIME = 4.2, LAND_HOLD = 2.2;
   const BOSS_BONUS = 2500, SHIELD_BONUS = 500;
 
-  // planet progression: the planet visibly transforms through 20 stages the
-  // longer you survive -- geological, then crystalline/bioluminescent, then
-  // cosmic, then stellar/mythic. Rings, moons, and a pulsing corona unlock
-  // progressively alongside the palette, so later stages don't just look
-  // different, they look genuinely more elaborate. Same 20-stage ladder on
-  // every difficulty -- only the pace differs (see STAGE_THRESH below).
   const PLANET_STAGES = [
     { label: 'DORMANT',       core: '#6E5C37', mid: '#3A3324', edge: '#141A2B', limb: 'rgba(168,203,230,.22)', seam: 'rgba(110,92,55,.5)',  glow: 0,  rings: 0, moons: 0, corona: 0 },
     { label: 'STIRRING',      core: '#7A6E5A', mid: '#443F33', edge: '#141522', limb: 'rgba(168,203,230,.26)', seam: 'rgba(130,120,95,.5)', glow: 2,  rings: 0, moons: 0, corona: 0 },
@@ -98,41 +91,18 @@ const OrbitBalance = (() => {
     { label: 'TRANSCENDENT',  core: '#F2E9FF', mid: '#8C5FD9', edge: '#1A0F2E', limb: 'rgba(200,150,255,.55)', seam: 'rgba(230,200,255,.68)',glow:34, rings: 4, moons: 4, corona: 4 },
     { label: 'ASCENDANT',     core: '#FFFFFF', mid: '#C9A8FF', edge: '#140A28', limb: 'rgba(255,255,255,.65)', seam: 'rgba(255,220,255,.72)',glow:38, rings: 4, moons: 5, corona: 5 },
   ];
-  // Stages track how long you've survived, not raw score: score snowballs
-  // with the spark multiplier, which made early stages fly by every few
-  // seconds for anyone chaining sparks. "Progress" is seconds alive plus a
-  // small bonus per spark caught, so good play still speeds things up, but
-  // only by a bit. On NORMAL each stage costs 15s of progress at first,
-  // stretching to ~42s near the top, so the final form lands around the
-  // 8-10 minute mark: a real achievement, but within reach. EASY stretches
-  // the ladder a little; HARD and EXTREME shrink it, since their runs are
-  // shorter and far more intense.
-  const SPARK_PROGRESS = 1;   // seconds of progress per spark caught
-  const STAGE_PACE = { easy: 1.1, normal: 1, hard: 0.85, extreme: 0.75 };
-  function buildThresholds(pace) {
-    const n = PLANET_STAGES.length - 1; // 19 gaps
-    const th = [0];
-    let cum = 0;
-    for (let i = 0; i < n; i++) {
-      // Bring the first evolution forward. From the fourth gap on, use
-      // the original cadence. Round cumulative time, not individual gaps.
-      const gap = i < 3 ? 15 + 4*i : 24 + 18 * (i / (n - 1));
-      cum += gap * (i === 0 ? Math.min(1, pace) : pace);
-      th.push(Math.round(cum));
-    }
-    return th;
+  // One score ladder keeps every earned point across difficulty changes.
+  // Targets grow faster than pickup value. Nine catches cap the bonus at 90%.
+  const sparkValue = (stage, chain) => (10 + stage) * (10 + chain);
+  const STAGE_THRESH = [0];
+  for (let i = 0; i < PLANET_STAGES.length - 1; i++) {
+    const cost = 50 * Math.round(sparkValue(i, 0) * (8 + 1.25 * i) / 50);
+    STAGE_THRESH.push(STAGE_THRESH[i] + cost);
   }
-  const STAGE_THRESH = {
-    easy:    buildThresholds(STAGE_PACE.easy),
-    normal:  buildThresholds(STAGE_PACE.normal),
-    hard:    buildThresholds(STAGE_PACE.hard),
-    extreme: buildThresholds(STAGE_PACE.extreme),
-  };
-  function stageFor(diff, s) {
-    const th = STAGE_THRESH[diff];
-    let idx = 0;
-    for (let i = 1; i < th.length; i++) if (s >= th[i]) idx = i;
-    return idx;
+  function stageFor(points) {
+    let stage = 0;
+    while (points >= STAGE_THRESH[stage + 1]) stage++;
+    return stage;
   }
 
   // ambient backdrop: EXTREME's psychedelic blobs, generalized so every
@@ -168,7 +138,7 @@ const OrbitBalance = (() => {
   // coast); HARD/EXTREME are dense already, so theirs are lighter -- and
   // EXTREME's creep instead of sitting still.
   const SNAG = {
-    easy:    { every: 3.0, life: 4.5, calm: 0,  creep: 0 },
+    easy:    { every: 4.5, life: 4.5, calm: 0,  creep: 0 },
     normal:  { every: 3.0, life: 4.5, calm: 0,  creep: 0 },
     hard:    { every: 3.6, life: 3.0, calm: 20, creep: 0 },
     extreme: { every: 4.2, life: 3.0, calm: 34, creep: 0.32 },
@@ -179,7 +149,7 @@ const OrbitBalance = (() => {
     SHIELD_CAP, SLOW_DIFF, SLOW_TIME, SLOW_SCALE, SLOW_AFTER_PLANET, PLANET_CLEAR_TIME,
     PLANET_GRACE, BOSS_DIFF, BOSS_DELAY, BOSS_ARRIVE, BEAM_BURN, ENRAGE,
     LASER_CHARGE, LASER_BOOM, LASER_END, LAND_TIME, LAND_HOLD, BOSS_BONUS,
-    SHIELD_BONUS, PLANET_STAGES, SPARK_PROGRESS, STAGE_PACE, STAGE_THRESH, stageFor,
+    SHIELD_BONUS, PLANET_STAGES, sparkValue, STAGE_THRESH, stageFor,
     BG_DIFF, SPEED, SNAG, SNAG_SPACING
   };
 })();

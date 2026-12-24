@@ -62,10 +62,11 @@ for (const mode of modes) {
   game.setDifficulty(mode);
   game.start();
   const visited = new Set();
-  let fight = false;
-  for (let tick=0; tick<1800; tick++) {
+  let fight = false, arrival = 0;
+  for (let tick=0; tick<3200; tick++) {
     const run = game.snap();
     visited.add(run.planetStage);
+    if (!arrival && run.planetStage === 19) arrival = run.elapsed;
     if (run.boss === 'fight') fight = true;
     if (run.state === 'over') break;
     game.step(30);
@@ -73,7 +74,7 @@ for (const mode of modes) {
   const result = game.snap();
   if (visited.size !== 20 || !fight || !result.won || result.state !== 'over' || result.hint)
     throw Error(mode + ': incomplete progression or stale crash message');
-  print(mode, '20 planets, Mothership fight and landing passed');
+  print(mode, 'planet 20 at', arrival.toFixed(1), 'seconds, 20 planets, Mothership fight and landing passed');
 }
 
 // Reload the real game with an isolated store to test upgrades from v1.
@@ -95,7 +96,7 @@ function run(mode='normal') {
   g.setDifficulty(mode); g.start(); g.quiet();
 }
 run();
-g.set({elapsed:15}); g.step(1);
+g.set({score:g.stageAt(1)}); g.step(1);
 g.sparkOnShip(); g.step(1); g.pause(true);
 g = reload();
 assert(g.goal('start').earned && g.goal('collector').progress === 1,'reload lost progress');
@@ -106,13 +107,13 @@ g = reload();
 g.dev({on:true, god:true, lvl:true, level:20}); g.start(); g.step(5); g.pause(true);
 assert(!g.snap().ach && !g.goal('ascend').progress, 'practice counted');
 run();
-assert([15,34,57,84,609].every((s,i)=>g.stageAt([1,2,3,4,19][i])===s),'normal pacing');
+assert([800,1800,3050,4600,76650].every((s,i)=>g.stageAt([1,2,3,4,19][i])===s),'normal pacing');
 g.step(100);
 g.shieldPickupOnShip(); g.step(1); g.hitNow();
-g.set({elapsed:34}); g.step(1);
+g.set({elapsed:34, score:g.stageAt(2)}); g.step(1);
 assert(g.goal('start').earned && !g.goal('clean').earned,'shield hit should break clean run');
 run();
-g.set({elapsed:34}); g.step(1);
+g.set({elapsed:34, score:g.stageAt(2)}); g.step(1);
 assert(g.goal('clean').earned && g.goal('orbit30').earned,'clean start');
 run('extreme');
 for (let i=1;i<=4;i++) {
@@ -120,9 +121,20 @@ for (let i=1;i<=4;i++) {
   assert(g.goal('full').earned === (i===4),'wrong shield cap');
 }
 run();
+g.pause(true); g.setDifficulty('hard'); g.pause(false);
+g.set({score:g.stageAt(4)}); g.step(1);
+assert(!g.goal('ace').earned && !g.goal('pilot').earned,'mixed difficulty award');
+for(const [i,mode] of modes.entries()) {
+  run(mode);
+  const goal = ['cadet','pilot','ace','legend'][i];
+  assert(!g.goal(goal).earned,'other difficulty awarded ' + goal);
+  g.set({score:g.stageAt(4)}); g.step(1);
+  assert(g.goal(goal).earned,'missing ' + goal);
+}
+run();
 for(let i=1;i<=25;i++) {
   g.sparkOnShip(); g.step(1);
-  assert(g.goal('chain').earned === (i>=8),'chain threshold');
+  assert(g.goal('chain').earned === (i>=9),'chain threshold');
   assert(g.goal('collector').earned === (i===25),'spark collection threshold');
 }
 run(); g.step(100);
@@ -130,14 +142,8 @@ for(let i=1;i<=10;i++) {
   g.rock(0.5,1); g.step(10); g.press(); g.step(45);
   assert(g.goal('close').earned === (i===10),'graze threshold ' + i);
 }
-for(const [i,mode] of modes.entries()) {
-  run(mode);
-  const goal = ['cadet','pilot','ace','legend'][i];
-  assert(!g.goal(goal).earned,'other difficulty awarded ' + goal);
-  g.set({elapsed:g.stageAt(4)}); g.step(1);
-  assert(g.goal(goal).earned,'missing ' + goal);
-}
-g.set({elapsed:g.stageAt(19)+0.01,bossDelay:0});
+run('extreme');
+g.set({elapsed:181, score:g.stageAt(19),bossDelay:0});
 for(let i=0;i<600 && g.snap().boss!=='fight';i++) { g.quiet(); g.step(1); }
 assert(g.snap().boss==='fight' && !g.goal('win').earned, 'boss trigger');
 g.set({bossTimer:0.01}); g.step(60*18);
@@ -146,3 +152,87 @@ assert(g.runAwards().includes('Extreme Victor'), 'missing victory recap');
 run();
 assert(g.runAwards().length===0 && g.snap().ach===16,'relaunch lost records or kept recap');
 print('16 achievements, prior saves, practice isolation and relaunch passed');
+
+run();
+g.step(60*120);
+assert(g.snap().score===0 && g.snap().planetStage===0,'time awarded points');
+for(let i=0;i<6;i++) { g.sparkOnShip(); g.step(1); }
+assert(g.snap().score===750 && !g.snap().planetStage,'early transition');
+g.sparkOnShip(); g.step(1);
+assert(g.snap().score===910 && g.snap().planetStage===1,'overflow lost');
+g.sparkOnShip(); g.step(1);
+assert(g.snap().score===1097,'planet and chain bonus');
+for(let i=1;i<19;i++) {
+  assert(g.stageAt(i+1)-g.stageAt(i)>g.stageAt(i)-g.stageAt(i-1),'flat cost');
+  assert(OrbitBalance.sparkValue(i,0)>OrbitBalance.sparkValue(i-1,0),'flat payout');
+}
+g.pause(true); g.setDifficulty('extreme'); g.pause(false);
+assert(g.snap().mixed && g.snap().score===1097 && g.snap().planetStage===1,'mode switch lost progress');
+g.expireSpark(); g.step(1); g.sparkOnShip(); g.step(1);
+assert(g.snap().score===1207,'expired spark should reset only the bonus');
+run('normal'); g.set({score:g.stageAt(19),bossDelay:0});
+for(let i=0;i<600 && g.snap().boss!=='fight';i++) { g.quiet(); g.step(1); }
+g.set({bossTimer:30, shields:2});
+g.pause(true); g.setDifficulty('extreme'); g.pause(false); g.pause(true);
+assert(g.snap().progress.endsWith('35s'),'boss charge lost on mode change');
+g.set({shields:4}); g.setDifficulty('easy'); g.pause(false);
+assert(g.snap().shields===2,'new shield cap ignored');
+print('Score gates, rising payouts, chain expiry, overflow and mode switch passed');
+
+// Silent routing checks. Only URL labels enter this fake context.
+const starts = [];
+let releaseEasy;
+globalThis.fetch = async url => ({ok:true, arrayBuffer: async () => url});
+const param = new Proxy({value:0}, {get:(o,k) => o[k] ?? noop});
+function mockNode() {
+  return new Proxy({
+    connect:noop, disconnect:noop,
+    start(time) { if (this.loop === true) starts.push({url:this.buffer.url,time,node:this}); },
+    stop(time) { this.until = time; }
+  }, {get:(o,k) => o[k] ?? param});
+}
+window.AudioContext = class {
+  constructor() {
+    this.sampleRate = 1; this.currentTime = 1; this.state = 'running';
+    for (const name of ['Gain','Delay','BiquadFilter','ConstantSource','BufferSource',
+      'DynamicsCompressor','Convolver','Oscillator']) this['create'+name] = mockNode;
+  }
+  addEventListener() {}
+  async suspend() { this.state = 'suspended'; }
+  async resume() { this.state = 'running'; }
+  createBuffer() { return {getChannelData:()=>[]}; }
+  decodeAudioData(url,resolve) {
+    const done = () => resolve({url,duration:180});
+    if (url.includes('crossing')) releaseEasy = done;
+    else done();
+  }
+};
+async function routing() {
+  const settle = async () => { for(let i=0;i<20;i++) await Promise.resolve(); };
+  const lastIs = part => starts[starts.length-1].url.includes(part);
+  g = reload();
+  g.unlockAudio(); await settle();
+  assert(lastIs('ready-for-launch'),'wrong title track');
+  run('normal'); await settle();
+  assert(lastIs('phase-eight') && starts[0].node.until <= starts[1].time,'menu handoff');
+  g.pause(true); g.setDifficulty('hard'); g.pause(false); await settle();
+  assert(starts.length===2 && !g.paused(),'shared track restarted');
+  g.setDifficulty('easy'); await settle();
+  g.setDifficulty('extreme'); await settle();
+  releaseEasy(); await settle();
+  assert(starts.length===3 && lastIs('last-save-point'),'stale decode took over');
+  g.pause(true); g.setDifficulty('easy'); await settle();
+  assert(g.snap().audio==='suspended' && starts.length===3,'changed while paused');
+  g.pause(false); await settle();
+  assert(lastIs('crossing') && g.snap().musicPlaying,'resume mismatch');
+  g.hitNow(); await settle();
+  assert(g.snap().state==='over','expected crash');
+  g.setDifficulty('normal'); await settle();
+  assert(lastIs('phase-eight') && starts.length===5,'results switch');
+  g.start(); await settle();
+  assert(starts.length===5,'duplicate on retry');
+  g.pause(true); g.backToMenu(); await settle();
+  assert(lastIs('ready-for-launch') && !g.snap().musicOn,'return to title');
+  print('Silent track routing passed');
+}
+routing().catch(e=>{print(e,e.stack);quit(1);});

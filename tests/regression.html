@@ -84,12 +84,12 @@
         G().step(1);
       }
       const s = S();
-      return [s0.state === 'play' && s.state === 'over' && s.overShown && s.score > 0,
+      return [s0.state === 'play' && s.state === 'over' && s.overShown && s.score >= 0,
         `started in "${s0.state}", ended "${s.state}" after ${s.elapsed.toFixed(1)}s, score ${s.score}, results shown: ${s.overShown}`];
     });
     for (const d of DIFFS) await check(`${d}: mothership fight to victory`, () => {
       fresh(d);
-      G().set({ shields: 0, elapsed: G().stageAt(19) + 0.5, bossDelay: 0.05 });
+      G().set({ shields: 0, score: G().stageAt(19) + 0.5, bossDelay: 0.05 });
       const keepClear = () => { G().quiet(); G().set({ graceT: 9 }); };
       for (let i = 0; i < 600 && S().boss !== 'fight'; i++) { keepClear(); G().step(1); }
       const reached = S().boss;
@@ -135,12 +135,12 @@
     section('4. Run state: planets, victory, game over, dev mode');
     await check('planet transitions go up one at a time and keep the run sane', () => {
       fresh('normal'); const seen = [];
-      for (let k = 1; k <= 6; k++) { G().set({ elapsed: G().stageAt(k) + 0.05 }); G().step(3); G().quiet(); seen.push(S().planetStage); }
+      for (let k = 1; k <= 6; k++) { G().set({ score: G().stageAt(k) + 0.05 }); G().step(3); G().quiet(); seen.push(S().planetStage); }
       const s = S();
       return [seen.join() === '1,2,3,4,5,6' && s.state === 'play' && s.shields <= s.shieldMax, `stages: ${seen.join(' ')}, state ${s.state}`];
     });
     await check('a new run after victory starts clean', () => {
-      fresh('easy'); G().set({ elapsed: G().stageAt(19) + 0.5, bossDelay: 0.05 });
+      fresh('easy'); G().set({ score: G().stageAt(19) + 0.5, bossDelay: 0.05 });
       for (let i = 0; i < 600 && S().boss !== 'fight'; i++) { G().quiet(); G().set({ graceT: 9 }); G().step(1); }
       G().set({ bossTimer: 0.02 });
       for (let i = 0; i < 60 * 30 && S().state !== 'over'; i++) { G().quiet(); G().set({ graceT: 9 }); G().step(1); }
@@ -155,7 +155,7 @@
     });
     await check('a normal run saves a new best score, and earns achievements', () => {
       fresh('easy'); G().set({ best: 0, clearAch: true });
-      G().step(60 * 31); const end = crash(); const s = S();
+      G().sparkOnShip(); G().step(60 * 31); const end = crash(); const s = S();
       return [end === 'over' && s.score > 0 && s.best === s.score && s.ach >= 1, `ended "${end}", best 0 -> ${s.best}, run score ${s.score}, achievements 0 -> ${s.ach}`];
     });
     await check('a dev run (level select) never records best, achievements or all-time buffs', () => {
@@ -183,7 +183,7 @@
     ];
     for (const [label, spawn] of hazards) {
       await check(label + ' is identified on the results screen', () => {
-        fresh('normal'); G().step(100); G().set({best: 0}); spawn(); G().step(30);
+        fresh('normal'); G().step(100); G().set({best: 0}); G().sparkOnShip(); G().step(1); spawn(); G().step(30);
         const s = S();
         return [s.state === 'over' && s.hint.startsWith(label) && s.summary.includes('NEW BEST'), s.hint];
       });
@@ -211,7 +211,7 @@
     await check('pause accounts for spark progress on every difficulty', () => {
       for (const d of DIFFS) {
         fresh(d); G().sparkOnShip(); G().step(1); G().pause(true);
-        if (!S().progress.endsWith((G().stageAt(1)-1) + 's')) return [false, d + ' ' + S().progress];
+        if (!S().progress.endsWith((G().stageAt(1)-100) + ' pts to go')) return [false, d + ' ' + S().progress];
       }
       fresh('normal');
       return [true];
@@ -233,7 +233,7 @@
         return [full, log.join('; ') + `; pickup at full cap: removed ${!G().shieldPickupOut()}, counted ${G().shieldsGot() - got}`]; });
     }
     await check('a shield confirmation is not lost behind a new-planet banner (latest count shown)', () => {
-      fresh('hard'); G().set({ elapsed: G().stageAt(1) + 0.01 }); G().step(2);   // banner up
+      fresh('hard'); G().set({ score: G().stageAt(1) + 0.01 }); G().step(2);   // banner up
       G().shieldPickupOnShip(); G().step(2); G().shieldPickupOnShip(); G().step(2);
       for (let i = 0; i < 60 * 4 && !G().calloutText(); i++) G().step(1);
       const shown = G().calloutText();
@@ -403,16 +403,16 @@
         G().setDifficulty('normal'); G().start(); G().quiet(); await sleep(1500); btn('pause'); btn('pauseMenuBtn'); await sleep(2500);
         G().start(); G().quiet(); await sleep(1800); const c = consistent(), a = G().audioStats(), s = S();
         return [s.state === 'play' && c.ok && s.musicOn && !s.menuOn && a.songs === 1 && a.menus === 0, `${c.why}; live run songs ${a.songs}, live menu songs ${a.menus}`]; });
-      await check('game over -> rapid relaunch x5 (with a difficulty change): same song, never restarted or doubled', async () => {
+      await check('game over -> rapid relaunch x5 (with a difficulty change): one switch, no duplicates', async () => {
         const run = G().musicRun(); let p = G().musicPos(), ok = true;
         for (let k = 0; k < 5; k++) {
           G().quiet(); G().rock(0.5, 1); stepUntilOver(200); await sleep(750);
           if (k === 2) btn && fdoc().querySelector('#over [data-diff="extreme"]').click();
-          G().press(); G().press(); await sleep(150);
-          const q = G().musicPos(); ok = ok && S().state === 'play' && G().musicRun() === run && q > p; p = q;
+          G().press(); G().press(); await sleep(k === 2 ? 2000 : 150);
+          const q = G().musicPos(); ok = ok && S().state === 'play' && G().musicRun() === run + (k >= 2 ? 1 : 0) && (k === 2 ? S().song.includes("last-save-point") : q > p); p = q;
         }
         const a = G().audioStats(), c = consistent();
-        return [ok && a.songs === 1 && a.menus === 0 && c.ok && S().difficulty === 'extreme', `same song all 5 times ${ok}; live songs ${a.songs}, menu ${a.menus}; ${c.why}; difficulty ${S().difficulty}`]; });
+        return [ok && a.songs === 1 && a.menus === 0 && c.ok && S().difficulty === 'extreme', `correct track across 5 launches ${ok}; live songs ${a.songs}, menu ${a.menus}; ${c.why}; difficulty ${S().difficulty}`]; });
       await check('game over -> BACK TO MAIN MENU double-tapped (with relaunch taps): one clean fade-over', async () => {
         G().quiet(); G().rock(0.5, 1); stepUntilOver(200); await sleep(800);
         btn('menuBtn'); btn('menuBtn'); btn('againPrompt'); await sleep(2800);
